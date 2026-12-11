@@ -259,7 +259,7 @@ export const AdminDashboardOverview: React.FC = () => {
   const periodGrossMargin = periodPosRevenue - periodFoodCost;
   const periodMarginPercent = periodPosRevenue > 0 ? Math.round((periodGrossMargin / periodPosRevenue) * 100) : 0;
 
-  // 5. Sales Breakdown by Gym Points (Mega Gym, XXL, Fitness Academy, etc.)
+  // 5. Sales Breakdown by Gym Points (Mega Gym, Fitness Academy, BBA, etc.)
   const venueStats = useMemo(() => {
     return points.map(pt => {
       const ptSales = completedPeriodSales.filter(s => s.pointId === pt.id);
@@ -351,7 +351,7 @@ export const AdminDashboardOverview: React.FC = () => {
             </span>
           </div>
           <p className="admin-page-subtitle">
-            დარბაზების ცოცხალი გაყიდვები (Mega Gym, XXL, Fitness Academy), საიტის ონლაინ განაცხადები და საკურიერო მიწოდება
+            დარბაზების ცოცხალი გაყიდვები (Mega Gym, Fitness Academy, BBA), საიტის ონლაინ განაცხადები და საკურიერო მიწოდება
           </p>
         </div>
 
@@ -577,14 +577,14 @@ export const AdminDashboardOverview: React.FC = () => {
         </div>
       </div>
 
-      {/* Sales by Gym / Point Breakdown (Mega Gym, XXL, Fitness Academy) */}
+      {/* Sales by Gym / Point Breakdown (Mega Gym, Fitness Academy, BBA) */}
       <div className="admin-card" style={{ marginBottom: '20px' }}>
         <div className="admin-card-header">
           <div>
             <h3 style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <span>🏢</span> გაყიდვები დარბაზების მიხედვით ({selectedPeriod === 'today' ? 'დღეს' : 'არჩეული პერიოდი'})
             </h3>
-            <p>Mega Gym, XXL, Fitness Academy — სალაროს რეალური შემოსავალი, გაყიდული ულუფები და დარჩენილი ნაშთი</p>
+            <p>Mega Gym, Fitness Academy, BBA — სალაროს რეალური შემოსავალი, გაყიდული ულუფები და დარჩენილი ნაშთი</p>
           </div>
           <button onClick={() => setActiveTab('sales')} className="admin-link-btn">
             ყველა სალაროს ჩეკი →
@@ -733,7 +733,7 @@ export const AdminDashboardOverview: React.FC = () => {
           <div className="admin-card-header">
             <div>
               <h3>🧾 ბოლო გაყიდვები დარბაზებში ({selectedPeriod === 'today' ? 'დღეს' : 'პერიოდი'})</h3>
-              <p>Mega Gym, XXL, Fitness Academy-ის ცოცხალი სალარო</p>
+              <p>Mega Gym, Fitness Academy, BBA-ის ცოცხალი სალარო</p>
             </div>
             <button onClick={() => setActiveTab('sales')} className="admin-link-btn">
               ყველა ჩეკი ({sales.length}) →

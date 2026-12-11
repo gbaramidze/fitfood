@@ -84,6 +84,7 @@ export type PayId = 'online' | 'transfer' | 'gym';
 export const GYMS: { id: string; name: string; address: Record<Locale, string> }[] = [
   { id: 'point-mega-gym', name: 'Mega Gym', address: { ka: 'კაჩინსკების 5ბ', ru: 'ул. Качинских 5Б', en: '5B Kachinski St' } },
   { id: 'point-fitness-academy', name: 'Fitness Academy', address: { ka: 'ფიროსმანის 18', ru: 'ул. Пиросмани 18', en: '18 Pirosmani St' } },
+  { id: 'point-bba', name: 'BBA', address: { ka: 'კაჩინსკების 1', ru: 'ул. Качинских 1', en: '1 Kachinski St' } },
 ];
 
 /** Bank details for "bank transfer". Fill these in and they are shown to the customer right after the order. */

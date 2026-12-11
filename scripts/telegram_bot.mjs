@@ -70,6 +70,7 @@ async function getPointNamesMap() {
   const pointNames = {
     'point-mega-gym': 'Mega Gym',
     'point-fitness-academy': 'Fitness Academy',
+    'point-bba': 'BBA',
   };
 
   try {

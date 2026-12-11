@@ -1614,7 +1614,7 @@ export const AdminDishesManager: React.FC = () => {
                     />
                     <div>
                       <b>🏢 წერტილების ვიტრინებში (დარბაზები & კაფეები)</b>
-                      <p>ხელმისაწვდომია Mega Gym, XXL, Fitness Academy-ში გადასატანად</p>
+                      <p>ხელმისაწვდომია Mega Gym, Fitness Academy, BBA-ში გადასატანად</p>
                     </div>
                   </label>
                 </div>

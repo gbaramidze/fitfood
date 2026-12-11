@@ -371,6 +371,7 @@ async function getPointNamesMap(): Promise<Record<string, string>> {
   const pointNames: Record<string, string> = {
     'point-mega-gym': 'Mega Gym',
     'point-fitness-academy': 'Fitness Academy',
+    'point-bba': 'BBA',
   };
 
   try {

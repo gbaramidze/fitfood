@@ -95,7 +95,7 @@ export const AdminPointTransfers: React.FC = () => {
         <div>
           <h1 className="admin-page-title">ლოჯისტიკა & გადაზიდვა წერტილებზე</h1>
           <p className="admin-page-subtitle">
-            ცენტრალური სამზარეულოდან კერძების გადატანა დარბაზების ვიტრინებში (Mega Gym, XXL, Fitness Academy) და ნაშთების პირდაპირი სინქრონიზაცია ბაზასთან
+            ცენტრალური სამზარეულოდან კერძების გადატანა დარბაზების ვიტრინებში (Mega Gym, Fitness Academy, BBA) და ნაშთების პირდაპირი სინქრონიზაცია ბაზასთან
           </p>
         </div>
       </div>

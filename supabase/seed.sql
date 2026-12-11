@@ -34,6 +34,16 @@ VALUES
     '9999',
     '+995 555 33 44 55',
     'active'
+  ),
+  (
+    'point-bba',
+    '{"ru": "BBA", "ka": "BBA", "en": "BBA"}'::jsonb,
+    'Batumi',
+    '{"ru": "ул. Качинских 1", "ka": "კაჩინსკების 1", "en": "1 Kachinski St"}'::jsonb,
+    '3535',
+    '8888',
+    '',
+    'active'
   )
 ON CONFLICT (id) DO UPDATE SET
   name = EXCLUDED.name,

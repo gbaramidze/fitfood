@@ -41,6 +41,25 @@ export const initialPartnerPoints: PartnerPoint[] = [
     status: 'active',
     logo: '/images/points/fitness-academy.png',
   },
+  {
+    id: 'point-bba',
+    name: {
+      ru: 'BBA',
+      ka: 'BBA',
+      en: 'BBA',
+    },
+    city: 'Batumi',
+    address: {
+      ru: 'ул. Качинских 1',
+      ka: 'კაჩინსკების 1',
+      en: '1 Kachinski St',
+    },
+    cashierPin: '3535',
+    managerPin: '8888',
+    commissionPercent: 0,
+    phone: '',
+    status: 'active',
+  },
 ];
 
 export function getPointLogo(point?: PartnerPoint | null | { id?: string; name?: any; logo?: string }): string {
@@ -60,6 +79,7 @@ export const partnerProducts: PartnerProduct[] = [];
 export const initialStocks: Record<string, Record<string, number>> = {
   'point-mega-gym': {},
   'point-fitness-academy': {},
+  'point-bba': {},
 };
 
 // Clean Shipments (No mock data)
