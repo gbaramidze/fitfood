@@ -116,12 +116,15 @@ export const OperationsView: React.FC = () => {
     ? baseCategories
     : [...baseCategories.slice(0, 5), { id: 'drinks', label: 'სასმელები' }, baseCategories[5]];
 
-  const visibleProducts = excludesDrinks
-    ? products.filter(p => {
-        const cat = (p.category || '').toLowerCase();
-        return !(cat.includes('drink') || cat.includes('detox') || cat.includes('სასმელ') || cat.includes('напит'));
-      })
-    : products;
+  const isStockLimited = STOCK_LIMITED_MODES.includes(operationMode);
+
+  // Sale / write-off show only what is on this point's shelf; preorder and receive list every dish.
+  const visibleProducts = products.filter(p => {
+    if (isStockLimited && getPointStock(currentPoint.id, p.id) <= 0) return false;
+    if (!excludesDrinks) return true;
+    const cat = (p.category || '').toLowerCase();
+    return !(cat.includes('drink') || cat.includes('detox') || cat.includes('სასმელ') || cat.includes('напит'));
+  });
 
   const filteredProducts = visibleProducts.filter(p => {
     if (selectedCategory !== 'all') {
@@ -410,7 +413,9 @@ export const OperationsView: React.FC = () => {
                 background: '#111318', borderRadius: '12px', border: '1px dashed #282E3A',
               }}>
                 <Search size={32} style={{ marginBottom: '8px', opacity: 0.6 }} />
-                <p style={{ fontSize: '15px', color: '#E2E8F0', fontWeight: 600 }}>რაციონი ვერ მოიძებნა</p>
+                <p style={{ fontSize: '15px', color: '#E2E8F0', fontWeight: 600 }}>
+                  {visibleProducts.length === 0 && isStockLimited ? 'ვიტრინაზე ნაშთი არ არის' : 'რაციონი ვერ მოიძებნა'}
+                </p>
               </div>
             ) : (
               filteredProducts.map(product => {

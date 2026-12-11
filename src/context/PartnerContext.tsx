@@ -367,7 +367,7 @@ export const PartnerProvider: React.FC<{ children: React.ReactNode }> = ({ child
     if (stocks[pointId] && stocks[pointId][productId] !== undefined) {
       return stocks[pointId][productId];
     }
-    return 20; // Default healthy shelf stock
+    return 0; // No row in partner_stocks = nothing on the shelf
   };
 
   // Complete a sale from POS with discounts and split payments
