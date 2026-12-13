@@ -6,7 +6,7 @@ import { zoneForPoint } from '@/data/batumiZones';
 import { enabledOptions, mealsFor } from '@/lib/rationOptions';
 import { formatRationOrderNotification, sendTelegramMessage } from '@/lib/telegram';
 import { getServiceSupabase, normalizePhone } from '@/lib/serverSupabase';
-import { newOrderId, newPayCode, startOnlinePayment } from '@/lib/orderServer';
+import { TEST_AMOUNT, newOrderId, newPayCode, newTestOrderId, startOnlinePayment } from '@/lib/orderServer';
 import { onlinePaymentsConfigured } from '@/lib/payments/flitt';
 
 const clip = (v: unknown, n: number) => String(v ?? '').trim().slice(0, n);
@@ -38,7 +38,10 @@ export async function POST(req: NextRequest) {
   const name = clip(b.customerName, 80);
   const address = clip(b.address, 200);
   const startDate = clip(b.startDate, 10);
-  const payment = ['online', 'transfer', 'gym'].includes(b.payment) ? (b.payment as string) : 'online';
+  // ?test=card on the site: a real card payment of 1 GEL to try the checkout (Google Pay / Apple Pay),
+  // with no message to the team and no kitchen card; the order id starts with FF-TEST-
+  const test = b.test === 'card';
+  const payment = test ? 'online' : ['online', 'transfer', 'gym'].includes(b.payment) ? (b.payment as string) : 'online';
   const gym = payment === 'gym' ? GYMS.find(g => g.id === b.gymId) : undefined;
 
   if (!program || !dur || !zone || !slot || !enabledOptions(program.id).some(o => o.cal === calories)) {
@@ -53,18 +56,20 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'bad_contact' }, { status: 400 });
   }
 
-  const subtotal = rationPrice(mealsFor(program.id, calories), calories, dur.days);
-  const deliveryFee = zone.priceGEL * dur.days; // a paid zone is charged on every day of the ration
+  const realSubtotal = rationPrice(mealsFor(program.id, calories), calories, dur.days);
+  const realDeliveryFee = zone.priceGEL * dur.days; // a paid zone is charged on every day of the ration
+  const subtotal = test ? TEST_AMOUNT : realSubtotal;
+  const deliveryFee = test ? 0 : realDeliveryFee;
   const total = subtotal + deliveryFee;
   const stopList: string[] = Array.isArray(b.stopList) ? b.stopList.slice(0, 40).map((x: unknown) => clip(x, 60)) : [];
   const swaps: string[] = Array.isArray(b.swaps) ? b.swaps.slice(0, 60).map((x: unknown) => clip(x, 160)) : [];
   const comment = clip(b.comment, 300);
-  const commentFull = [comment, zone ? `📍 https://www.google.com/maps?q=${lat.toFixed(6)},${lng.toFixed(6)}` : ''].filter(Boolean).join(' | ');
+  const commentFull = [test ? `ТЕСТ ОПЛАТЫ, реальная сумма ${realSubtotal + realDeliveryFee} GEL` : '', comment, zone ? `📍 https://www.google.com/maps?q=${lat.toFixed(6)},${lng.toFixed(6)}` : ''].filter(Boolean).join(' | ');
   const language = ['ka', 'ru', 'en'].includes(b.language) ? b.language : 'ru';
 
   // Store the order.
   const db = getServiceSupabase();
-  let orderId = newOrderId();
+  let orderId = test ? newTestOrderId() : newOrderId();
   const payCode = payment === 'gym' ? newPayCode() : null; // the customer tells this code at the gym
   let saved = false;
   if (db) {
@@ -76,7 +81,7 @@ export async function POST(req: NextRequest) {
       address,
       zone: zone.name.ru,
       program_id: program.id,
-      program_title: program.title.ru,
+      program_title: test ? `ТЕСТ · ${program.title.ru}` : program.title.ru,
       calories,
       days: dur.days,
       start_date: startDate,
@@ -95,15 +100,15 @@ export async function POST(req: NextRequest) {
     };
     let { error } = await db.from('site_orders').insert(row);
     if (error && /duplicate/i.test(error.message)) {
-      orderId = newOrderId();
+      orderId = test ? newTestOrderId() : newOrderId();
       ({ error } = await db.from('site_orders').insert({ ...row, id: orderId }));
     }
     saved = !error;
     if (error) console.error('site_orders insert failed:', error.message);
   }
 
-  // Tell the team.
-  const tg = await sendTelegramMessage(
+  // Tell the team (never for a test payment).
+  const tg = test ? { success: false } : await sendTelegramMessage(
     formatRationOrderNotification({
       orderId,
       customerName: name,
@@ -134,5 +139,5 @@ export async function POST(req: NextRequest) {
     else if (r && 'error' in r) payError = r.error;
   }
 
-  return NextResponse.json({ orderId, total, subtotal, deliveryFee, saved, notified: Boolean((tg as any)?.success), payUrl, payError, payCode });
+  return NextResponse.json({ test, orderId, total, subtotal, deliveryFee, saved, notified: Boolean((tg as any)?.success), payUrl, payError, payCode });
 }

@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { supabase, isSupabaseConfigured } from '@/lib/supabaseClient';
 import { DayOfWeek, Dish, MealType } from '@/types';
+import { dishImage } from '@/data/dishPhotos';
 
 /**
  * The ration menu comes from the database — table `partner_products`, rows whose
@@ -11,7 +12,7 @@ import { DayOfWeek, Dish, MealType } from '@/types';
 
 const DAYS: DayOfWeek[] = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 const MEALS: MealType[] = ['breakfast', 'lunch', 'snack', 'dinner', 'dessert', 'smoothie'];
-const CACHE_KEY = 'fitfood_ration_dishes_v1';
+const CACHE_KEY = 'fitfood_ration_dishes_v2';
 
 /** Cooking videos in /public/video, keyed by the dish slug they belong to. */
 export const DISH_VIDEOS: Record<string, { title: string; file: string }> = {
@@ -56,7 +57,7 @@ export function mapProductToDish(row: any): Dish {
       carbs: Number(row.carbs) || 0,
       weightGrams: Number(row.weight_grams) || 0,
     },
-    image: row.image || '', // no photo in the database = no photo (the page shows a neutral plate)
+    image: dishImage(String(row.id), row.image), // no real photo = the page shows a neutral plate
     tags: [],
     allergens: list(row.allergens),
     isGeorgianFit: false,

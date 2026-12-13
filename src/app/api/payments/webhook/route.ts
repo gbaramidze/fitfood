@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getServiceSupabase } from '@/lib/serverSupabase';
 import { onlinePaymentsConfigured, readBody, readStatus, signatureValid, siteOrderId } from '@/lib/payments/flitt';
 import { sendTelegramMessage } from '@/lib/telegram';
+import { isTestOrder } from '@/lib/orderServer';
 
 /**
  * Flitt calls this when a card payment finishes (server_callback_url).
@@ -44,7 +45,9 @@ export async function POST(req: NextRequest) {
   }
   await db.from('site_orders').update(update).eq('id', orderId);
 
-  if (next === 'paid' && !wasPaid) {
+  if (isTestOrder(orderId)) {
+    // a test payment (?test=card): the order is updated above so the result can be checked, but the team hears nothing
+  } else if (next === 'paid' && !wasPaid) {
     await sendTelegramMessage(`💳 <b>Оплачено онлайн</b> ${orderId} — ${order.customer_name}, <b>${order.total} GEL</b>`).catch(() => {});
   } else if (paid && !amountOk) {
     await sendTelegramMessage(`⚠️ Flitt: сумма платежа не совпала с заказом ${orderId} (получено ${Number(body.amount) / 100}, ожидалось ${order.total}). Проверьте вручную.`).catch(() => {});

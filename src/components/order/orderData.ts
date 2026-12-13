@@ -75,6 +75,8 @@ export const CONTACT = {
   phoneHref: 'tel:+995596569999',
   instagram: 'https://www.instagram.com/fitnessfood.ge',
   instagramHandle: '@fitnessfood.ge',
+  address: { ka: 'ლეხ და მარია კაჩინსკების ქ. 5ბ', ru: 'ул. Леха и Марии Качинских, 5Б', en: '5B Lech and Maria Kaczynski St' } as Record<Locale, string>,
+  mapHref: 'https://www.google.com/maps/search/?api=1&query=5b+Lech+and+Maria+Kaczynski+St+Batumi',
 };
 
 // Payment methods (first stage): online card, bank transfer, cash at a partner fitness gym. Nothing else.
@@ -154,6 +156,155 @@ type Str = Record<Locale, string>;
 const s = (ka: string, ru: string, en: string): Str => ({ ka, ru, en });
 
 export const T = {
+  // header
+  navHome: s('მთავარი', 'Главная', 'Home'),
+  navMenu: s('მენიუ', 'Меню', 'Menu'),
+  navCalc: s('კალკულატორი', 'Калькулятор', 'Calculator'),
+  navAbout: s('ჩვენ შესახებ', 'О нас', 'About us'),
+  navContacts: s('კონტაქტი', 'Контакты', 'Contacts'),
+  navDelivery: s('მიტანა', 'Доставка', 'Delivery'),
+  navOpen: s('მენიუს გახსნა', 'Открыть меню', 'Open menu'),
+  navLang: s('ენა', 'Язык', 'Language'),
+
+  // home page
+  homeTitle: s('მთელი დღის კვება, უკვე მზად', 'Еда на весь день, уже готовая', 'A whole day of food, already cooked'),
+  homeSub: s(
+    'აირჩიე კალორია და ნახე, რას მიიღებ. ბათუმში მოგიტანთ საღამოს.',
+    'Выберите калории и посмотрите, что получите. По Батуми привозим вечером.',
+    'Pick your calories and see what you get. We deliver in Batumi in the evening.'
+  ),
+  homeKcalLabel: s('რამდენი კალორია დღეში?', 'Сколько калорий в день?', 'How many calories a day?'),
+  homeMacros: s('დღეში: ცილა {p}\u00a0გ, ცხიმი {f}\u00a0გ, ნახშირწყალი {c}\u00a0გ', 'За день: белки {p}\u00a0г, жиры {f}\u00a0г, углеводы {c}\u00a0г', 'Per day: protein {p}\u00a0g, fat {f}\u00a0g, carbs {c}\u00a0g'),
+  homeOrderKcal: s('შეუკვეთე {n} კკალ', 'Заказать на {n} ккал', 'Order {n} kcal'),
+  homePriceNote: s('ფასი ერთი დღისაა, 30-დღიანი შეკვეთისას.', 'Цена за день при заказе на 30 дней.', 'Price per day when you order 30 days.'),
+  choAsk: s('როგორ ავარჩიოთ რაციონი?', 'Как подберём рацион?', 'How shall we pick your ration?'),
+  choPick: s('არჩევა', 'Выбрать', 'Choose'),
+  choPickText: s('{a}-დან {b} კკალ-მდე, დღეში {gel}\u00a0GEL-დან', 'От {a} до {b} ккал, от {gel}\u00a0GEL в\u00a0день', '{a} to {b} kcal, from {gel} GEL a day'),
+  choCalcText: s('ექვსი კითხვა და შენი ნორმა მზადაა', 'Шесть вопросов, и ваша норма готова', 'Six questions and you have your number'),
+  choChange: s('სხვა კალორია', 'Другие калории', 'Other calories'),
+  durAsk: s('რამდენი დღით?', 'На сколько дней?', 'For how many days?'),
+  startAsk: s('როდის დავიწყოთ?', 'Когда начнём?', 'When shall we start?'),
+  slotAsk: s('რომელ საათზე მოვიტანოთ?', 'Во сколько привозить?', 'What time shall we deliver?'),
+  whoAsk: s('ვინ მიიღებს შეკვეთას?', 'Кто получает заказ?', 'Who receives the order?'),
+  whereAsk: s('სად მოვიტანოთ?', 'Куда привезти?', 'Where shall we deliver?'),
+  payAsk: s('როგორ გადაიხდი?', 'Как оплатите?', 'How will you pay?'),
+  sDays: s('ვადა', 'Срок', 'Duration'),
+  sByAddress: s('მისამართის მიხედვით', 'по адресу', 'depends on the address'),
+  submitSum: s('შეკვეთა, {n} GEL', 'Заказать за {n} GEL', 'Order for {n} GEL'),
+  homeCalcShort: s('გამოთვლა', 'Рассчитать', 'Calculate'),
+  homeDontKnow: s('არ იცი, რამდენი გჭირდება?', 'Не знаете, сколько вам нужно?', 'Not sure how much you need?'),
+  homeBest: s('შენთვის', 'Для вас', 'For you'),
+  homeCalc: s('გამოთვალე ჩემი კალორია', 'Рассчитать мою норму', 'Work out my calories'),
+  homeSaved: s('გათვლა: {who}.', 'Расчёт: {who}.', 'Based on: {who}.'),
+  homeTooLow: s(
+    '{cal} კკალ ძალიან ცოტაა შენი მონაცემებისთვის ({who}). თუ სხვისთვის ირჩევ, გამოთვალე თავიდან.',
+    '{cal} ккал слишком мало для сохранённых данных ({who}). Если выбираете для другого человека, рассчитайте заново.',
+    '{cal} kcal is too low for the saved details ({who}). If this is for someone else, calculate again.'
+  ),
+  homeRecalc: s('თავიდან გამოთვლა', 'Рассчитать заново', 'Calculate again'),
+  homeChanges: s('კერძები ყოველდღე იცვლება.', 'Блюда меняются каждый день.', 'The dishes change daily.'),
+  homeDishes: s('რას ვამზადებთ', 'Что мы готовим', 'What we cook'),
+  homeDishesText: s(
+    'მენიუში {n} კერძია. ნებისმიერ დღეს შეგიძლია კერძი სხვით შეცვალო.',
+    'Блюд в меню: {n}. Любое можно заменить в любой день рациона.',
+    'There are {n} dishes on the menu. You can swap any dish on any day.'
+  ),
+  dayFor: s('მაგალითად, ერთი დღე {cal} კკალ-ზე', 'Например, один день на {cal} ккал', 'For example, one day at {cal} kcal'),
+  homeOwnBtn: s('შეადგინე მენიუ თავად', 'Составить меню самому', 'Make my own menu'),
+  homePrev: s('წინა კერძები', 'Предыдущие блюда', 'Previous dishes'),
+  homeNext: s('შემდეგი კერძები', 'Следующие блюда', 'Next dishes'),
+  homeWhy: s('იცი, რას ჭამ', 'Вы знаете, что едите', 'You know what you eat'),
+  homeWhyText: s(
+    'კალორია, ცილა, ცხიმი და ნახშირწყალი თავსახურზე წერია. შემადგენლობასა და წონას კი შეკვეთამდე ნახავ, აქვე, საიტზე.',
+    'Калории, белки, жиры и углеводы написаны на крышке. А состав и вес видны здесь, на сайте, ещё до заказа.',
+    'Calories, protein, fat and carbs are printed on the lid. Ingredients and weight are here on the site, before you order.'
+  ),
+  homeWhyWho: s('რაციონებს ნუტრიციოლოგები ადგენენ.', 'Рационы составляют нутрициологи.', 'Nutritionists put the rations together.'),
+  homeKitchen: s('ვამზადებთ ჩვენს სამზარეულოში', 'Готовим на своей кухне', 'Cooked in our own kitchen'),
+  homeKitchenText: s('თავად ვჭრით, ვხარშავთ და ვფუთავთ. ბათუმში.', 'Сами режем, варим и упаковываем. В Батуми.', 'We chop, cook and pack it ourselves. In Batumi.'),
+  homePause: s('ვიდეოს შეჩერება', 'Остановить видео', 'Pause the video'),
+  homePlay: s('ვიდეოს ჩართვა', 'Включить видео', 'Play the video'),
+  homeProtein: s('ცილა', 'Белки', 'Protein'),
+  homeFat: s('ცხიმი', 'Жиры', 'Fat'),
+  homeCarbs: s('ნახშირწყალი', 'Углеводы', 'Carbs'),
+  homeWeight: s('წონა', 'Вес', 'Weight'),
+  homeDelivery: s('მიწოდების პირობები', 'Условия доставки', 'Delivery terms'),
+  homePay: s('გადახდა', 'Оплата', 'Payment'),
+  homePayText: s('ბარათით ონლაინ, გადარიცხვით ან ნაღდით პარტნიორ დარბაზში', 'Картой онлайн, переводом или наличными в зале-партнёре', 'Card online, bank transfer, or cash at a partner gym'),
+
+  // home page, 2026-12 redesign
+  homeHeroSub: s(
+    'რეალური კერძები ჩვენი სამზარეულოდან, დათვლილი კალორიებით. აირჩიე ნორმა, ჩვენ მოვამზადებთ და საღამოს მოგიტანთ.',
+    'Настоящие блюда с нашей кухни, с посчитанными калориями. Выберите норму, а мы приготовим и привезём вечером.',
+    'Real dishes from our own kitchen, with the calories counted. Pick your number; we cook it and bring it in the evening.'
+  ),
+  homePickRation: s('რაციონის არჩევა', 'Выбрать рацион', 'Choose a ration'),
+  factKcal: s('კკალ დღეში', 'ккал в день', 'kcal a day'),
+  factFrom: s('{n} GEL-დან', 'от {n} GEL', 'from {n} GEL'),
+  factPrice: s('დღე, 30-დღიან შეკვეთაზე', 'за день при заказе на 30 дней', 'a day on a 30-day order'),
+  factDelivery: s('მიტანა საღამოს', 'доставка вечером', 'evening delivery'),
+  factDishes: s('კერძი მენიუში', 'блюд в меню', 'dishes on the menu'),
+  dayTitle: s('ერთი დღე {cal} კკალ-ზე', 'Один день на {cal} ккал', 'One day at {cal} kcal'),
+  dayPerDay: s('დღეში, 30-დღიან შეკვეთაზე', 'в день при заказе на 30 дней', 'a day on a 30-day order'),
+  menuAll: s('ყველა', 'Все', 'All'),
+  menuShowAll: s('ყველა კერძის ნახვა ({n})', 'Показать все блюда ({n})', 'Show all dishes ({n})'),
+  menuShowLess: s('ნაკლების ჩვენება', 'Свернуть', 'Show fewer'),
+  dishProtein: s('{kcal} კკალ, ცილა {p}\u00a0გ', '{kcal} ккал, белки {p}\u00a0г', '{kcal} kcal, protein {p}\u00a0g'),
+  stHowTitle: s('როგორ მუშაობს', 'Как это работает', 'How it works'),
+  stHow1: s('აირჩიე კალორია', 'Выберите калории', 'Pick your calories'),
+  stHow1Text: s('1000-დან 3000-მდე. ან უპასუხე ექვს კითხვას და ნორმას ჩვენ გამოვთვლით.', 'От 1000 до 3000. Или ответьте на шесть вопросов, и мы рассчитаем норму.', 'From 1000 to 3000. Or answer six questions and we work out your number.'),
+  stHow2: s('აირჩიე ვადა', 'Выберите срок', 'Choose how long'),
+  stHow2Text: s('2-დან 30 დღემდე. რაც მეტი დღეა, მით იაფია თითოეული.', 'От 2 до 30 дней. Чем дольше срок, тем дешевле каждый день.', 'From 2 to 30 days. The longer the order, the cheaper each day.'),
+  stHow3: s('შეცვალე კერძები', 'Поменяйте блюда', 'Swap dishes'),
+  stHow3Text: s('რაღაც არ გიყვარს? ნებისმიერი კერძი შეცვალე ნებისმიერ დღეს.', 'Что-то не любите? Замените любое блюдо в любой день.', "Not keen on something? Swap any dish on any day."),
+  stHow4: s('მიიღე საღამოს', 'Получайте вечером', 'Receive it in the evening'),
+  stHow4Text: s('კურიერი მოგიტანს 20:00-დან 23:00-მდე, შენს მიერ არჩეულ საათში.', 'Курьер привезёт с 20:00 до 23:00, в выбранный вами час.', 'A courier brings it between 20:00 and 23:00, in the hour you choose.'),
+  reelsTitle: s('როგორ ვამზადებთ', 'Как мы готовим', 'How we cook'),
+  reelsText: s('ოთხი კერძი მენიუდან, დაჭრიდან შეფუთვამდე.', 'Четыре блюда из меню, от нарезки до упаковки.', 'Four dishes from the menu, from chopping to packing.'),
+  whyLid: s('კალორია და მაკროები ყველა თავსახურზე', 'КБЖУ на каждой крышке', 'Calories and macros on every lid'),
+  whySite: s('შემადგენლობა და წონა საიტზე', 'Состав и вес на сайте', 'Ingredients and weight on the site'),
+  whyFresh: s('ვამზადებთ ყოველდღე, ბათუმში', 'Готовим каждый день, в Батуми', 'Cooked every day, in Batumi'),
+  shipSlots: s('მიტანის საათები', 'Часы доставки', 'Delivery hours'),
+  shipZones: s('ზონები და ფასი', 'Зоны и стоимость', 'Zones and prices'),
+  shipGyms: s('ნაღდით გადახდა დარბაზში', 'Оплата наличными в зале', 'Pay cash at a gym'),
+
+  // the menu page
+  mpTitle: s('მენიუ', 'Меню', 'Menu'),
+  mpSub: s(
+    '{n} კერძი. ნებისმიერი შეგიძლია ჩასვა რაციონში ან შეცვალო ნებისმიერ დღეს. ყოველ კერძს აქვს კალორია, ცილა, ცხიმი და ნახშირწყალი.',
+    '{n} блюда. Любое можно поставить в рацион или заменить в любой день. У каждого посчитаны калории, белки, жиры и углеводы.',
+    '{n} dishes. Put any of them in your ration or swap it on any day. Every dish has its calories, protein, fat and carbs counted.'
+  ),
+  mpSearch: s('კერძის ძებნა', 'Найти блюдо', 'Find a dish'),
+  mpSort: s('დალაგება', 'Сортировка', 'Sort'),
+  mpSortMenu: s('მენიუს მიხედვით', 'Как в меню', 'Menu order'),
+  mpSortKcal: s('ნაკლები კალორია', 'Меньше калорий', 'Fewest calories'),
+  mpSortProtein: s('მეტი ცილა', 'Больше белка', 'Most protein'),
+  mpNone: s('ვერაფერი მოიძებნა. სცადე სხვა სიტყვა ან კატეგორია.', 'Ничего не нашлось. Попробуйте другое слово или раздел.', 'Nothing found. Try another word or section.'),
+  mpMore: s('კიდევ მენიუში', 'Ещё в меню', 'Also on the menu'),
+  mpDish: s('კერძი', 'Блюдо', 'Dish'),
+  mpP: s('ც', 'Б', 'P'),
+  mpF: s('ცხ', 'Ж', 'F'),
+  mpC: s('ნ', 'У', 'C'),
+  mpCtaTitle: s('შეადგინე რაციონი ამ კერძებიდან', 'Соберите рацион из этих блюд', 'Build a ration from these dishes'),
+  mpCtaText: s(
+    'აირჩიე კალორია და კვირის მენიუ თავად შედგება. ნებისმიერ კერძს შეცვლი ერთი დაჭერით.',
+    'Выберите калории, и меню на неделю составится само. Любое блюдо меняется одним нажатием.',
+    'Pick your calories and the week’s menu builds itself. Swap any dish with one tap.'
+  ),
+  mpOpenAll: s('მთელი მენიუ ({n})', 'Всё меню ({n})', 'The whole menu ({n})'),
+  mpFactDishes: s('კერძი', 'блюд', 'dishes'),
+  mpFactKcal: s('კკალ ერთ კერძში', 'ккал в одном блюде', 'kcal per dish'),
+  mpFactProtein: s('ცილა მაქსიმუმ', 'белка максимум', 'protein at most'),
+
+  nfTitle: s('ეს გვერდი არ არსებობს', 'Такой страницы нет', 'This page doesn’t exist'),
+  nfText: s(
+    'ბმული შეიძლება მოძველდა. მთავარი გვერდიდან შეგიძლია აირჩიო რაციონი ან ნახო მენიუ.',
+    'Возможно, ссылка устарела. На главной можно выбрать рацион или посмотреть меню.',
+    'The link may be out of date. From the home page you can pick a ration or look at the menu.'
+  ),
+  nfHome: s('მთავარ გვერდზე', 'На главную', 'To the home page'),
+
   brandTag: s('რაციონები ბათუმში', 'Рационы в Батуми', 'Meal plans in Batumi'),
   back: s('მთავარი', 'На главную', 'Home'),
   order: s('შეკვეთა', 'Заказать', 'Order'),
@@ -203,21 +354,57 @@ export const T = {
   customStop: s('სხვა (მაგ. სოკო)', 'Другое (напр. грибы)', 'Other (e.g. mushrooms)'),
   addBtn: s('დამატება', 'Добавить', 'Add'),
   noneStop: s('შეზღუდვების გარეშე', 'Без ограничений', 'No restrictions'),
-  menuHint: s(
-    'ეს არის რეალური მენიუ შენი დაწყების თარიღიდან. დააჭირე „შეცვლა“ და აირჩიე სხვა კერძი.',
-    'Это реальное меню с вашей даты старта. Нажмите «Заменить», чтобы выбрать другое блюдо.',
-    'This is the real menu from your start date. Tap “Swap” to pick another dish.'
+  menuReadyTitle: s('მენიუ უკვე მზადაა', 'Меню уже составлено', 'Your menu is ready'),
+  menuReadyText: s(
+    'ყოველდღე {n}, დაახლოებით {kcal} კკალ. სხვა არაფრის არჩევა არ გჭირდება. თუ რომელიმე კერძი არ მოგწონს, დააჭირე „შეცვლა“.',
+    'Каждый день {n}, около {kcal} ккал. Больше ничего выбирать не нужно. Если какое-то блюдо не нравится, нажмите «Заменить».',
+    'Every day {n}, about {kcal} kcal. There is nothing else to choose. If you do not like a dish, tap “Swap”.'
   ),
+  menuKeep: s('მისამართის მითითება', 'Указать адрес', 'Enter the address'),
+  toStart: s('მიწოდების თარიღის არჩევა', 'Выбрать дату доставки', 'Choose the delivery date'),
+  toMenu: s('მენიუს ნახვა', 'Посмотреть меню', 'See the menu'),
+  payNow: s('{n} GEL-ის გადახდა', 'Оплатить {n} GEL', 'Pay {n} GEL'),
+  orderTransfer: s('შეკვეთა, გადახდა გადარიცხვით', 'Заказать, оплата переводом', 'Order, pay by transfer'),
+  orderGym: s('შეკვეთა, გადახდა დარბაზში', 'Заказать, оплата в зале', 'Order, pay at the gym'),
+  qToHeight: s('სიმაღლის მითითება', 'Указать рост', 'Enter height'),
+  qToWeight: s('წონის მითითება', 'Указать вес', 'Enter weight'),
+  qToActivity: s('აქტივობის არჩევა', 'Выбрать активность', 'Choose activity'),
+  qPickLevel: s('აირჩიეთ კალორიულობა', 'Выберите калорийность', 'Choose a calorie level'),
+  menuDetails: s('კალორია და ბჟუ დეტალურად', 'Подробно о калориях и БЖУ', 'Calories and macros in detail'),
+  swapNear: s('ზემოთ არის კალორიით ყველაზე ახლო კერძები.', 'Сверху самые близкие по калориям блюда.', 'The closest dishes by calories are on top.'),
+  swapSame: s('იგივე კალორია', 'столько же калорий', 'same calories'),
   swap: s('შეცვლა', 'Заменить', 'Swap'),
   swapped: s('შეცვლილია', 'заменено', 'swapped'),
+  photoCredits: s('ფოტოების წყაროები', 'Источники фото', 'Photo credits'),
+  orderLead: s(
+    'ოთხი ნაბიჯი: კალორიულობა, დაწყების თარიღი, მენიუ და მისამართი. გადახდა ბოლოს, როცა ყველაფერს გადაამოწმებთ.',
+    'Четыре шага: калорийность, дата начала, меню и адрес. Оплата в самом конце, когда всё проверите.',
+    'Four steps: calories, start date, menu and address. You pay at the very end, after checking everything.'
+  ),
+  testCardTitle: s('სატესტო გადახდა.', 'Тестовая оплата.', 'Test payment.'),
+  testCardText: s(
+    'ბარათიდან ჩამოიჭრება 1 GEL. შეკვეთა სამზარეულოში და Telegram-ში არ წავა.',
+    'С карты спишется 1 GEL. Заказ не уйдёт на кухню и в Telegram.',
+    '1 GEL will be charged to the card. The order goes neither to the kitchen nor to Telegram.'
+  ),
+  testCardOff: s('გამორთვა', 'Выключить', 'Turn off'),
+  hideDish: s('ეს კერძი აღარ შემომთავაზოთ', 'Больше не предлагать это блюдо', 'Don’t offer this dish again'),
+  hideDishSub: s(
+    'ამოვიღებთ რაციონის ყველა დღიდან და ახლო კალორიის კერძით შევცვლით.',
+    'Уберём его из всех дней рациона и поставим блюдо, близкое по калориям.',
+    'We’ll take it out of every day of the ration and put in a dish close in calories.'
+  ),
+  hiddenTitle: s('არ ვთავაზობთ', 'Не предлагаем', 'Not offered'),
+  hiddenSwapped: s('დამალული კერძი შეიცვალა', 'скрытое блюдо заменено', 'hidden dish replaced'),
+  unhide: s('ისევ შეთავაზება', 'Снова предлагать', 'Offer again'),
   swapTitle: s('აირჩიე ჩანაცვლება', 'Выберите замену', 'Choose a replacement'),
   revert: s('დაბრუნება', 'Вернуть исходное', 'Revert'),
   conflict: s('შეიცავს', 'Содержит', 'Contains'),
   safeOnly: s('მხოლოდ უსაფრთხო', 'Только безопасные', 'Safe only'),
   rationOnly: s('მხოლოდ რაციონში', 'Только в рационах', 'Rations only'),
-  protein: s('ც', 'Б', 'P'),
-  fat: s('ც', 'Ж', 'F'),
-  carbs: s('ნ', 'У', 'C'),
+  protein: s('ცილა', 'Б', 'P'),
+  fat: s('ცხიმი', 'Ж', 'F'),
+  carbs: s('ნახშ.', 'У', 'C'),
   ingredients: s('შემადგენლობა', 'Состав', 'Ingredients'),
   mealName: {
     breakfast: s('საუზმე', 'Завтрак', 'Breakfast'),
@@ -286,7 +473,6 @@ export const T = {
   menuError: s('მენიუ ვერ ჩაიტვირთა. სცადე გვერდის განახლება.', 'Не удалось загрузить меню. Обновите страницу.', 'Could not load the menu. Please refresh.'),
   menuEmpty: s('ამ დღისთვის მენიუ ჯერ არ არის შევსებული.', 'На этот день меню ещё не заполнено.', 'The menu for this day is not filled in yet.'),
   stepRation: s('რაციონი', 'Рацион', 'Ration'),
-  next: s('შემდეგი', 'Далее', 'Next'),
   prev: s('უკან', 'Назад', 'Back'),
   dayTotal: s('დღის ჯამი', 'Итого за день', 'Day total'),
   calcTitle: s('გამოთვალეთ თქვენი რაციონი', 'Рассчитайте свой рацион', 'Work out your ration'),
@@ -478,4 +664,7 @@ export const T = {
 export const tr = (str: Str, l: Locale) => str[l];
 
 /** "приёма" / "приёмов" / "კვება" / "meals" for n meals. */
+/** "5 dishes": how many containers a day */
+export const dishesWord = (n: number, l: Locale) => `${n} ${l === 'ru' ? (n < 5 ? 'блюда' : 'блюд') : l === 'ka' ? 'კერძი' : 'dishes'}`;
+export const daysWord = (n: number, l: Locale) => (l === 'ru' ? (n % 10 >= 2 && n % 10 <= 4 && (n < 10 || n > 20) ? 'дня' : 'дней') : T.days[l]);
 export const mealsWord = (n: number, l: Locale) => (l === 'ru' ? (n < 5 ? 'приёма' : 'приёмов') : l === 'ka' ? 'კვება' : 'meals');

@@ -1,15 +1,11 @@
-'use client';
+import type { Metadata } from 'next';
+import { MenuPage } from '@/components/order/MenuPage';
 
-import React from 'react';
-import { WeeklyMenu } from '@/components/WeeklyMenu';
-import { useLanguage } from '@/context/LanguageContext';
+export const metadata: Metadata = {
+  title: 'Меню FitFood Batumi — блюда рационов с КБЖУ',
+  description: 'Все блюда рационов FitFood: фото, калории, белки, жиры, углеводы и состав. Любое блюдо можно поставить в рацион или заменить.',
+};
 
-export default function MenuPage() {
-  const { t } = useLanguage();
-
-  return (
-    <div style={{ paddingTop: '24px', minHeight: '80vh' }}>
-      <WeeklyMenu />
-    </div>
-  );
+export default function Page() {
+  return <MenuPage />;
 }

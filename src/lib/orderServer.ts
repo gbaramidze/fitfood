@@ -10,6 +10,12 @@ export const newPayCode = () => {
 
 export const newOrderId = () => `FF-${crypto.randomInt(100000, 1000000)}`;
 
+/** Test card payments (?test=card): this id prefix keeps them out of every team notification. */
+export const TEST_PREFIX = 'FF-TEST-';
+export const TEST_AMOUNT = 1; // GEL, charged instead of the real price
+export const newTestOrderId = () => `${TEST_PREFIX}${crypto.randomInt(100000, 1000000)}`;
+export const isTestOrder = (id: string) => id.startsWith(TEST_PREFIX);
+
 /** Creates the card-payment link for a stored order and marks it "pending". Returns null when online payment is not set up. */
 export async function startOnlinePayment(
   db: SupabaseClient,

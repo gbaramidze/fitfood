@@ -27,8 +27,8 @@ const BATUMI = { lat: 41.6434, lng: 41.6399 };
 
 const PIN_HTML = `
   <div style="position:relative;width:38px;height:38px">
-    <div style="position:absolute;left:3px;top:0;width:32px;height:32px;background:#ccff00;border:2.5px solid #0b0f19;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 4px 14px rgba(0,0,0,.45)"></div>
-    <div style="position:absolute;left:13.5px;top:10px;width:11px;height:11px;background:#0b0f19;border-radius:50%"></div>
+    <div style="position:absolute;left:3px;top:0;width:32px;height:32px;background:#465c1f;border:2.5px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 4px 14px rgba(35,41,26,.4)"></div>
+    <div style="position:absolute;left:13.5px;top:10px;width:11px;height:11px;background:#fff;border-radius:50%"></div>
   </div>`;
 
 /** The same Leaflet + OpenStreetMap picker the Royal Salmon shop uses: tap, drag the pin, or locate yourself. */

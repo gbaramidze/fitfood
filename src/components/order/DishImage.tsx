@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { UtensilsCrossed } from 'lucide-react';
+import { isCutout } from '@/data/dishPhotos';
 
 /** A dish photo from the database. No photo (or one that fails to load) shows a neutral plate — never a stand-in picture of another dish. */
 export function DishImage({ src, alt }: { src?: string; alt: string }) {
@@ -14,5 +15,5 @@ export function DishImage({ src, alt }: { src?: string; alt: string }) {
     );
   }
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src={src} alt={alt} loading="lazy" onError={() => setFailed(true)} />;
+  return <img className={isCutout(src) ? 'cut' : undefined} src={src} alt={alt} loading="lazy" onError={() => setFailed(true)} />;
 }

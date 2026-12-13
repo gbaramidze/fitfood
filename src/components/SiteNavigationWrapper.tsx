@@ -8,7 +8,6 @@ import { MobileNav } from '@/components/MobileNav';
 import { CartDrawer } from '@/components/CartDrawer';
 import { DishModal } from '@/components/DishModal';
 import { QuizModal } from '@/components/QuizModal';
-import { PreLaunchLanding } from '@/components/PreLaunchLanding';
 
 // In Pre-launch mode, public pages show the landing page
 const PRE_LAUNCH_MODE = true;
@@ -22,6 +21,7 @@ export const SiteNavigationWrapper: React.FC<{ children: React.ReactNode }> = ({
     pathname?.startsWith('/partner') ||
     pathname?.startsWith('/kitchen') ||
     pathname?.startsWith('/order') ||
+    pathname === '/menu' ||
     pathname?.startsWith('/account');
 
   if (isSpecialWorkstation) {
@@ -30,10 +30,7 @@ export const SiteNavigationWrapper: React.FC<{ children: React.ReactNode }> = ({
 
   // Pre-launch mode: clean dedicated landing page without store headers/footers
   if (PRE_LAUNCH_MODE) {
-    // If user tries to access /menu, /checkout, /quiz, etc., render the pre-launch landing
-    if (pathname !== '/') {
-      return <PreLaunchLanding />;
-    }
+    // the old public pages redirect to the home page (next.config.mjs); anything else is the 404 page
     return <>{children}</>;
   }
 

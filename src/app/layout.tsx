@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { Noto_Sans, Noto_Sans_Georgian } from 'next/font/google';
 import './globals.css';
 import { LanguageProvider } from '@/context/LanguageContext';
 import { StoreProvider } from '@/context/StoreContext';
@@ -23,13 +24,17 @@ export const metadata: Metadata = {
 
 import { SiteNavigationWrapper } from '@/components/SiteNavigationWrapper';
 
+// One superfamily for all three scripts; the width axis gives the condensed headings and numbers (like the label on the lid).
+const notoSans = Noto_Sans({ subsets: ['latin', 'cyrillic'], axes: ['wdth'], variable: '--ff-sans', display: 'swap' });
+const notoGeo = Noto_Sans_Georgian({ subsets: ['georgian'], axes: ['wdth'], variable: '--ff-geo', display: 'swap' });
+
 export default function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
   return (
-    <html lang="ka">
+    <html lang="ka" className={`${notoSans.variable} ${notoGeo.variable}`}>
       <body>
         <LanguageProvider>
           <StoreProvider>

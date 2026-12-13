@@ -3,69 +3,59 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
-  AlertTriangle, ArrowLeft, ArrowRight, Check, ChevronDown, Clock, Dumbbell, Flame, Leaf,
-  Repeat, ShieldCheck, Zap, Sparkles, MapPin, Truck, Phone, Play, User,
+  AlertTriangle, ArrowLeft, ArrowRight, Check, Truck, Play, X,
 } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
-import { Dish, Locale, Program } from '@/types';
+import { Dish, Program } from '@/types';
 import { programs } from '@/data/programs';
 import { Goal, allowedLevels, calcCalories, formatMacroGoal, macroGoalFor, nearestLevel } from '@/lib/calorieCalc';
 import { ClientProfile, DEFAULT_PROFILE, clearProfile, loadProfile, saveProfile } from '@/lib/clientProfile';
 import { zoneForPoint } from '@/data/batumiZones';
 import { ALLERGENS_DATABASE } from '@/data/allergensList';
-import { buildMenu, isViable } from '@/lib/rationRotation';
+import { buildMenu, isViable, swapCandidates } from '@/lib/rationRotation';
 import { CALORIE_LEVELS, mealsFor } from '@/lib/rationOptions';
 import { useRationDishes, videoSrc } from '@/lib/rationDishesService';
 import { kitchenDbService } from '@/services/kitchenDbService';
 import { KitchenClient } from '@/types/kitchen';
 import {
-  CONTACT, DURATIONS, GYMS, SLOTS, TRANSFER, PayId, SlotId, T, LEAD_DAYS, addDays, batumiToday, dayKey, fmtDate, mealsWord, rationPrice,
+  CONTACT, DURATIONS, GYMS, SLOTS, TRANSFER, PayId, SlotId, T, LEAD_DAYS, addDays, batumiToday, dayKey, daysWord, dishesWord, fmtDate, mealsWord, rationPrice,
 } from './orderData';
+import { TRAY_DECOR, TableDecor } from './TableDecor';
 import { SwapSheet } from './SwapSheet';
 import { DishVideoModal } from './DishVideoModal';
 import { DishImage } from './DishImage';
+import { DishThumb } from './DishPic';
 import { RationQuiz } from './RationQuiz';
 import { DeliveryMap } from './DeliveryMap';
 import { PayIcons } from './PayIcons';
+import { NavTarget, SiteHeader } from './SiteHeader';
+import { DayTable, useExampleDay } from './DayTable';
+import { LevelList, RationChoice } from './RationChoice';
+import { HomeLanding, SiteContacts } from './HomeLanding';
 import './order.css';
-
-const LANGS: { code: Locale; label: string }[] = [
-  { code: 'ka', label: 'KA' },
-  { code: 'ru', label: 'RU' },
-  { code: 'en', label: 'EN' },
-];
-
-const InstagramIcon = ({ size = 18 }: { size?: number }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-    <rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none" />
-  </svg>
-);
 
 /** "Chicken fillet — 130 g" -> "Chicken fillet" (the database keeps weights inside the ingredient lines) */
 const plainIngredient = (x: string) => x.replace(/\s*[—–]\s*[\d.,]+\s*(გ|მლ|г|мл|g|ml)\.?\s*$/i, '').trim();
-
-const PROGRAM_ICON: Record<string, React.ReactNode> = {
-  'prog-slim': <Flame size={20} />,
-  'prog-balance': <Zap size={20} />,
-  'prog-power': <Dumbbell size={20} />,
-  'prog-detox': <Leaf size={20} />,
-};
 
 const PAY_LABEL: Record<PayId, 'payOnline' | 'payTransfer' | 'payGym'> = { online: 'payOnline', transfer: 'payTransfer', gym: 'payGym' };
 const PAY_SUB: Record<PayId, 'payOnlineSub' | 'payTransferSub' | 'payGymSub'> = { online: 'payOnlineSub', transfer: 'payTransferSub', gym: 'payGymSub' };
 
 const LAST_STEP = 4;
-
 /** swap value meaning "this dish is dropped from the day" */
 const REMOVED = '__none__';
+const HIDDEN_KEY = 'fitfood_hidden_dishes';
+const TEST_KEY = 'fitfood_test_card';
+const fillMacros = (text: string, t: { p: number; f: number; c: number }) =>
+  text.replace('{p}', String(Math.round(t.p))).replace('{f}', String(Math.round(t.f))).replace('{c}', String(Math.round(t.c)));
 const SNACK_LIKE = ['snack', 'dessert', 'smoothie'];
 
 export function OrderExperience() {
-  const { locale: l, setLocale } = useLanguage();
+  const { locale: l } = useLanguage();
   const { dishes, status: menuStatus } = useRationDishes(); // the live menu from the database
 
   const [mounted, setMounted] = useState(false);
-  const [portrait, setPortrait] = useState(false);
+  const [view, setView] = useState<'home' | 'order'>('home'); // the order builder lives at /#order
+  const scrollTarget = useRef<string | null>(null);
   const [step, setStep] = useState(1);
 
   // ── order state ──
@@ -76,12 +66,18 @@ export function OrderExperience() {
   const autoPicked = useRef(false);
   const goal: Goal = profile.goal;
   const [calories, setCalories] = useState(1800);
+  // how the ration is picked: not asked yet -> the levels are laid out -> picked
+  const [choice, setChoice] = useState<'none' | 'list' | 'done'>('none');
+  const chosen = choice === 'done';
   const [duration, setDuration] = useState(14);
   const [startKey, setStartKey] = useState('');
   const [slot, setSlot] = useState<SlotId>('e20');
   const [swaps, setSwaps] = useState<Record<string, string>>({}); // `${date}|${slot}|${baseDishId}` -> replacement dishId
   const [menuDay, setMenuDay] = useState(0);
   const [swapFor, setSwapFor] = useState<{ key: string; dish: Dish; baseId: string } | null>(null);
+  // dishes the customer asked never to be offered: taken out of every day of the order, kept on this device
+  const [hidden, setHidden] = useState<string[]>([]);
+  const autoKeys = useRef(new Map<string, string>()); // swap key -> the hidden dish it replaced, undone if that dish is offered again
   const [videoDish, setVideoDish] = useState<Dish | null>(null);
 
   const [name, setName] = useState('');
@@ -90,6 +86,7 @@ export function OrderExperience() {
   const [address, setAddress] = useState('');
   const [comment, setComment] = useState('');
   const [pay, setPay] = useState<PayId>('online');
+  const [testCard, setTestCard] = useState(false); // ?test=card: a 1 GEL card payment, no team message, no kitchen card
   const [gymId, setGymId] = useState(GYMS[0].id);
   const [tried, setTried] = useState(false);
   const [sending, setSending] = useState(false);
@@ -103,18 +100,50 @@ export function OrderExperience() {
 
   useEffect(() => {
     setMounted(true);
+    try {
+      // ?test=card turns the test payment on for this browser tab, ?test=off turns it off
+      const t = new URLSearchParams(window.location.search).get('test');
+      if (t === 'card') sessionStorage.setItem(TEST_KEY, '1');
+      if (t === 'off') sessionStorage.removeItem(TEST_KEY);
+      if (sessionStorage.getItem(TEST_KEY) === '1') { setTestCard(true); setPay('online'); }
+    } catch { /* storage unavailable */ }
+    try {
+      const h = JSON.parse(localStorage.getItem(HIDDEN_KEY) || '[]');
+      if (Array.isArray(h)) setHidden(h.filter((x: unknown) => typeof x === 'string'));
+    } catch { /* storage unavailable */ }
     const q = new URLSearchParams(window.location.search).get('program');
     const saved = loadProfile();
     const fromSlug: Record<string, Goal> = { slim: 'lose', balance: 'maintain', power: 'gain' };
     const base = saved ?? DEFAULT_PROFILE;
     setProfile(q && fromSlug[q] ? { ...base, goal: fromSlug[q] } : base);
     setProfileSet(Boolean(saved));
-    const mq = window.matchMedia('(max-width: 640px)');
-    const on = () => setPortrait(mq.matches);
-    on();
-    mq.addEventListener('change', on);
-    return () => mq.removeEventListener('change', on);
+    if (saved) setChoice('done'); // a returning customer: the level for them is already picked
+    if (q) window.history.replaceState(null, '', '/#order'); // links like /?program=slim go straight to the builder
+    const sync = () => {
+      const next = window.location.hash === '#order' ? 'order' : 'home';
+      if (next === 'order') scrollTarget.current = '';
+      setView(next);
+    };
+    sync();
+    const hash = window.location.hash.slice(1);
+    if (hash === 'calculator') setQuizOpen(true);
+    if (['about', 'contacts', 'menu', 'delivery'].includes(hash)) document.getElementById(hash)?.scrollIntoView();
+    window.addEventListener('popstate', sync);
+    window.addEventListener('hashchange', sync);
+    return () => {
+      window.removeEventListener('popstate', sync);
+      window.removeEventListener('hashchange', sync);
+    };
   }, []);
+
+  // after switching between the home page and the builder: jump to the asked section, or to the top
+  useEffect(() => {
+    if (!mounted || scrollTarget.current === null) return;
+    const id = scrollTarget.current;
+    scrollTarget.current = null;
+    if (id) document.getElementById(id)?.scrollIntoView();
+    else window.scrollTo({ top: 0 });
+  }, [view, mounted]);
 
   useEffect(() => {
     if (mounted && !startKey) setStartKey(dayKey(earliest));
@@ -148,6 +177,11 @@ export function OrderExperience() {
     }
   }, [recommended]);
 
+  // the home page lets anyone look at every level, but the builder never starts on one too low for the saved person
+  useEffect(() => {
+    if (view === 'order' && chosen && recommended && !allowedNow.some(o => o.cal === calories)) setCalories(recommended.cal);
+  }, [view, chosen, recommended, allowedNow, calories]);
+
   /** forget the saved details: the quiz starts from scratch next time */
   const resetQuiz = () => {
     clearProfile();
@@ -162,6 +196,9 @@ export function OrderExperience() {
     saveProfile(p);
     setCalories(cal);
     setQuizOpen(false);
+    setChoice('done');
+    setStep(1);
+    if (view === 'home') show('order');
   };
 
   // keep the selection on something that can be served
@@ -171,13 +208,11 @@ export function OrderExperience() {
     }
   }, [menuReady, okLevels, calories]);
 
-  const accent = program.accentColor;
   const price = rationPrice(meals, calories, duration);
   const zone = coords ? zoneForPoint(coords.lat, coords.lng) : null; // zone and fee come from the pin
   const zoneFee = zone?.priceGEL ?? 0; // GEL per delivery day
   const deliveryTotal = zoneFee * duration; // a paid zone is charged on every day of the ration
   const total = price + deliveryTotal;
-  const perDayOf = (m: number, kcal: number, days: number) => Math.round(rationPrice(m, kcal, days) / days);
 
   const startDate = useMemo(() => {
     if (!startKey) return earliest;
@@ -187,6 +222,7 @@ export function OrderExperience() {
 
   const startOptions = useMemo(() => Array.from({ length: 14 }, (_, i) => addDays(earliest, i)), [earliest]);
   const menuDates = useMemo(() => Array.from({ length: Math.min(duration, 7) }, (_, i) => addDays(startDate, i)), [startDate, duration]);
+  const exampleDay = useExampleDay(dishes, startDate, meals, calories);
   const endDate = addDays(startDate, duration - 1);
 
   /** Allergens a dish contains (shown on the dish — the customer swaps it if it does not suit). */
@@ -230,6 +266,56 @@ export function OrderExperience() {
     () => effectiveMenu(menuDates[Math.min(menuDay, menuDates.length - 1)] ?? startDate),
     [effectiveMenu, menuDates, menuDay, startDate]
   );
+
+  // a hidden dish that still falls on some day gets the nearest dish by calories of the same kind,
+  // one not hidden and not already on that day; written as an ordinary swap, so the order carries it
+  useEffect(() => {
+    if (!hidden.length || !dishes.length) return;
+    const add: Record<string, string> = {};
+    const days = menuDates.map(date => effectiveMenu(date));
+    // how often each dish is already in the week: the replacements should not make it monotonous
+    const uses = new Map<string, number>();
+    days.flat().forEach(m => uses.set(m.dish.id, (uses.get(m.dish.id) ?? 0) + 1));
+    for (const day of days) {
+      const taken = new Set(day.map(m => m.dish.id));
+      for (const m of day) {
+        if (m.removed || !hidden.includes(m.dish.id)) continue;
+        const base = dishes.find(d => d.id === m.baseId) ?? m.dish;
+        // same kind of meal first, then a dish the week has less of, then the nearest calories
+        const score = (d: Dish) =>
+          (d.mealType === m.dish.mealType ? 0 : 1000) + (uses.get(d.id) ?? 0) * 60 + Math.abs(d.macros.calories - m.dish.macros.calories);
+        const pick = swapCandidates(base, dishes)
+          .filter(d => !hidden.includes(d.id) && !taken.has(d.id))
+          .sort((x, y) => score(x) - score(y))[0];
+        if (!pick) continue;
+        add[m.key] = pick.id;
+        taken.add(pick.id);
+        uses.set(pick.id, (uses.get(pick.id) ?? 0) + 1);
+        autoKeys.current.set(m.key, m.dish.id);
+      }
+    }
+    if (Object.keys(add).length) setSwaps(p => ({ ...p, ...add }));
+  }, [hidden, dishes, menuDates, effectiveMenu]);
+
+  const saveHidden = (next: string[]) => {
+    setHidden(next);
+    try { localStorage.setItem(HIDDEN_KEY, JSON.stringify(next)); } catch { /* storage unavailable */ }
+  };
+  const hideDish = (id: string) => { if (!hidden.includes(id)) saveHidden([...hidden, id]); };
+  const unhideDish = (id: string) => {
+    saveHidden(hidden.filter(x => x !== id));
+    // the replacements made for it go back to the planned dish
+    const keys = [...autoKeys.current].filter(([, was]) => was === id).map(([k]) => k);
+    keys.forEach(k => autoKeys.current.delete(k));
+    setSwaps(p => {
+      const next = { ...p };
+      for (const k of keys) {
+        if (id === k.split('|')[2]) delete next[k]; // back to the planned dish
+        else next[k] = id; // it was the customer's own pick for that slot
+      }
+      return next;
+    });
+  };
 
   // Real portions from the database: the day's totals are simply the sum of its dishes.
   const dayTotals = useMemo(
@@ -280,12 +366,44 @@ export function OrderExperience() {
   // protein is judged over the week (one light day is made up on the next ones)
   const proteinShort = macroGoal && week && week.avg.p < macroGoal.protein * 0.9 ? Math.round(macroGoal.protein - week.avg.p) : 0;
 
+  // one warning at a time, the most important first
+  const menuWarning = week?.tooLow ? T.deficitHigh[l]
+    : week?.tooHigh ? T.surplusWeek[l]
+    : proteinShort > 0 ? T.proteinLow[l].replace('{g}', String(proteinShort))
+    : Math.abs(diffPct) > 15 ? T.dayMenuOff[l] : '';
+
   const swapCount = Object.keys(swaps).filter(k => menuDates.some(d => k.startsWith(dayKey(d)))).length;
   const phoneOk = phone.replace(/\D/g, '').length >= 9;
   const contactOk = name.trim().length > 1 && phoneOk && address.trim().length > 3 && Boolean(zone);
 
   // ── handlers ──
+  const show = (next: 'home' | 'order', section = '') => {
+    if (next === view) {
+      if (section) document.getElementById(section)?.scrollIntoView({ behavior: 'smooth' });
+      else window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    scrollTarget.current = section;
+    window.history.pushState(null, '', next === 'order' ? '/#order' : '/');
+    setView(next);
+  };
+  /** from the home page: 1 = order the level on the table, 3 = the dishes of each day (a level has to be picked first) */
+  const openOrder = (n: number) => {
+    if (n === 1) setChoice('done');
+    setStep(chosen ? n : 1);
+    show('order');
+  };
+  const startOver = () => { setDone(null); setStep(1); setTried(false); setSwaps({}); setChoice(profileSet ? 'done' : 'none'); };
+  const pickLevel = (cal: number) => { setCalories(cal); setChoice('done'); };
+  const navigate = (target: NavTarget) => {
+    if (done) startOver();
+    if (target === 'calculator') setQuizOpen(true);
+    else if (target === 'order') show('order');
+    else show('home', target === 'home' ? '' : target);
+  };
+
   const goTo = (n: number) => {
+    setError('');
     setStep(n);
     document.getElementById('builder')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
@@ -294,8 +412,12 @@ export function OrderExperience() {
     setTried(true);
     setError('');
     if (!contactOk) {
-      setError(!coords ? T.pickOnMap[l] : !zone ? T.outOfZone[l] : !phoneOk && phone ? T.badPhone[l] : T.fillRequired[l]);
-      setStep(LAST_STEP);
+      setError(name.trim().length < 2 || !phone.trim() ? T.fillRequired[l] : !phoneOk ? T.badPhone[l] : !coords ? T.pickOnMap[l] : !zone ? T.outOfZone[l] : T.fillRequired[l]);
+      // show the first thing that is missing
+      const bad = name.trim().length < 2 ? 'o-name' : !phoneOk ? 'o-phone' : !zone ? 'o-map' : 'o-addr';
+      const el = document.getElementById(bad);
+      el?.focus({ preventScroll: true });
+      el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
     }
     setSending(true);
@@ -324,11 +446,12 @@ export function OrderExperience() {
           days: duration,
           startDate: dayKey(startDate),
           slot: slotLabel,
-          stopList: [],
+          stopList: hidden.map(id => dishes.find(d => d.id === id)?.name.ru ?? id),
           swaps: swapNotes,
           comment: [macroGoal ? formatMacroGoal(macroGoal) : '', comment.trim()].filter(Boolean).join(' | '),
-          payment: pay,
-          gymId: pay === 'gym' ? gymId : undefined,
+          payment: testCard ? 'online' : pay,
+          gymId: pay === 'gym' && !testCard ? gymId : undefined,
+          test: testCard ? 'card' : undefined,
           language: l,
         }),
       });
@@ -365,11 +488,12 @@ export function OrderExperience() {
       notes: notes || undefined,
       createdAt: new Date().toISOString(),
     };
-    await kitchenDbService.upsertClient(client).catch(() => false);
-
-    try {
-      localStorage.setItem('fitfood_last_order', JSON.stringify({ ...client, total: res.total, pay }));
-    } catch { /* storage may be unavailable */ }
+    if (!testCard) {
+      await kitchenDbService.upsertClient(client).catch(() => false);
+      try {
+        localStorage.setItem('fitfood_last_order', JSON.stringify({ ...client, total: res.total, pay }));
+      } catch { /* storage may be unavailable */ }
+    }
 
     if (res.payUrl) {
       window.location.assign(res.payUrl); // off to the bank's card page
@@ -387,37 +511,12 @@ export function OrderExperience() {
     window.scrollTo({ top: 0 });
   };
 
-  const style = { '--o-accent': accent } as React.CSSProperties;
-
-  // ───────────────────────────── header ─────────────────────────────
-  const header = (
-    <header className="ord-header">
-      <Link href="/" className="ord-brand" aria-label="FitFood">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/images/logo-white.png" alt="FitFood" />
-        <span className="ord-brand-tag">{T.brandTag[l]}</span>
-      </Link>
-      <div className="ord-head-right">
-        <a href={CONTACT.phoneHref} className="ord-hcontact" aria-label={`${T.callUs[l]} ${CONTACT.phone}`}>
-          <Phone size={16} /><span>{CONTACT.phone}</span>
-        </a>
-        <a href={CONTACT.instagram} target="_blank" rel="noopener noreferrer" className="ord-hcontact icon" aria-label="Instagram">
-          <InstagramIcon size={17} />
-        </a>
-        <Link href="/account" className="ord-hcontact icon" aria-label={T.account[l]} title={T.account[l]}><User size={17} /></Link>
-        <div className="ord-lang" role="group" aria-label="Language">
-          {LANGS.map(x => (
-            <button key={x.code} type="button" aria-pressed={l === x.code} onClick={() => setLocale(x.code)}>{x.label}</button>
-          ))}
-        </div>
-      </div>
-    </header>
-  );
+  const header = <SiteHeader active={done ? null : view} onNav={navigate} />;
 
   // ───────────────────────────── success ─────────────────────────────
   if (done) {
     return (
-      <div className="ord-root" style={style}>
+      <div className="ord-root">
         {header}
         <div className="ord-done">
           <div className="ord-done-card">
@@ -446,13 +545,13 @@ export function OrderExperience() {
                 <p>{T.transferHelp[l]} <b>{done.id}</b> · {done.total} GEL</p>
               </div>
             )}
-            <div className="ord-row"><span>{T.sProgram[l]}</span><b>{program.title[l].split(' (')[0]} · {calories} {T.kcal[l]}</b></div>
+            <div className="ord-row"><span>{T.sPrice[l]}</span><b>{calories} {T.kcal[l]}, {dishesWord(meals, l)}</b></div>
             <div className="ord-row"><span>{T.sPeriod[l]}</span><b>{fmtDate(startDate, l, { day: 'numeric', month: 'short' })} – {fmtDate(endDate, l, { day: 'numeric', month: 'short' })}</b></div>
             <div className="ord-row"><span>{T.sDelivery[l]}</span><b>{SLOTS.find(s => s.id === slot)?.time}</b></div>
-            <div className="ord-row"><span>{T.total[l]}</span><b style={{ color: 'var(--o-lime)' }}>{done.total} GEL</b></div>
+            <div className="ord-row"><span>{T.total[l]}</span><b style={{ color: 'var(--o-brand)' }}>{done.total} GEL</b></div>
             <div className="ord-done-actions">
               <Link href="/account" className="ord-cta sec">{T.account[l]}</Link>
-              <button type="button" className="ord-cta" onClick={() => { setDone(null); setStep(1); setTried(false); setSwaps({}); }}>{T.newOrder[l]}</button>
+              <button type="button" className="ord-cta" onClick={startOver}>{T.newOrder[l]}</button>
             </div>
           </div>
         </div>
@@ -460,52 +559,78 @@ export function OrderExperience() {
     );
   }
 
+  const quiz = quizOpen && (
+    <RationQuiz locale={l} initial={profileSet ? profile : null} levels={okLevels} onClose={() => setQuizOpen(false)} onApply={applyQuiz} />
+  );
+
+  if (view === 'home') {
+    return (
+      <div className="ord-root is-home">
+        {header}
+        <HomeLanding
+          locale={l} dishes={dishes} status={menuStatus} levels={okLevels.length ? okLevels : CALORIE_LEVELS.filter(o => o.enabled !== false)}
+          saved={calc && recommended ? { who: `${T[profile.sex][l].toLowerCase()}, ${profile.age} ${T.yrs[l]}, ${profile.weightKg} ${T.kg[l]}`, best: recommended.cal, min: Math.min(...allowedNow.map(o => o.cal)) } : null}
+          onRestart={() => { resetQuiz(); setQuizOpen(true); }} onReset={resetQuiz}
+          date={startDate} calories={calories} onCalories={setCalories} onOrder={openOrder} onCalculate={() => setQuizOpen(true)}
+          choosing={choice !== 'none'} justOpened={choice === 'list'} onChoose={() => setChoice('list')}
+        />
+        {quiz}
+      </div>
+    );
+  }
+
   const stepTitles = [T.stepRation[l], T.s4[l], T.s6[l], T.s7[l]];
 
-  const nav = (
-    <div className="ord-nav">
-      {step > 1 ? (
-        <button type="button" className="ord-btn-ghost" onClick={() => goTo(step - 1)}><ArrowLeft size={16} /> {T.prev[l]}</button>
-      ) : <span />}
-      {step < LAST_STEP && (
-        <button type="button" className="ord-cta" onClick={() => goTo(step + 1)} disabled={!canOrder}>{T.next[l]} <ArrowRight size={17} /></button>
-      )}
-    </div>
+  // every forward button names what really happens next; only the online one takes money
+  const payLabel = testCard || pay === 'online' ? T.payNow[l].replace('{n}', String(testCard ? 1 : total)) : pay === 'gym' ? T.orderGym[l] : T.orderTransfer[l];
+  const nextLabel = step === 1 ? T.toStart[l] : step === 2 ? T.toMenu[l] : step === 3 ? T.menuKeep[l] : payLabel;
+  const forward = () => (step < LAST_STEP ? goTo(step + 1) : submit());
+  const nav = chosen && (
+    <>
+      {error && <div className="ord-error" role="alert">{error}</div>}
+      <div className="ord-nav">
+        {step > 1 && <button type="button" className="ord-btn-ghost" onClick={() => goTo(step - 1)}><ArrowLeft size={16} /> {T.prev[l]}</button>}
+        <button type="button" className="ord-cta" onClick={forward} disabled={sending || !canOrder}>
+          {sending ? T.sending[l] : <>{nextLabel} {step < LAST_STEP && <ArrowRight size={17} />}</>}
+        </button>
+      </div>
+    </>
   );
 
   return (
-    <div className="ord-root" style={style}>
+    <div className="ord-root">
       {header}
 
-      {/* ───────── hero ───────── */}
-      <section className="ord-hero">
-        {mounted && (
-          <video
-            key={portrait ? 'v' : 'h'}
-            className="ord-hero-video"
-            autoPlay muted loop playsInline preload="auto"
-            src={portrait ? '/video/vertical.mp4' : '/video/horizontal.mp4'}
-          />
-        )}
-        <div className="ord-hero-inner">
-          <span className="ord-kicker"><i />{T.heroKicker[l]}</span>
-          <h1>{T.heroTitle1[l]} <em>{T.heroTitle2[l]}</em> {T.heroTitle3[l]}</h1>
-          <p>{T.heroSub[l]}</p>
-          <button type="button" className="ord-cta" onClick={() => goTo(1)}>
-            {T.heroCta[l]} <ArrowRight size={20} />
-          </button>
+      {/* ───────── builder (one step at a time) ───────── */}
+      <section className="pg-band" aria-labelledby="ob-title">
+        <div className="pg-band-in">
+          <div className="pg-band-text">
+            <h1 id="ob-title">{T.heroTitle1[l]} {T.heroTitle2[l]} {T.heroTitle3[l]}</h1>
+            <p>{T.orderLead[l]}</p>
+            {testCard && (
+              <p className="ord-test" role="status">
+                <b>{T.testCardTitle[l]}</b> {T.testCardText[l]} <a href="/?test=off#order">{T.testCardOff[l]}</a>
+              </p>
+            )}
+          </div>
+          <div className="pg-art" aria-hidden>
+            <TableDecor items={TRAY_DECOR} />
+            {/* eslint-disable @next/next/no-img-element */}
+            <img className="tray-sway" src="/images/dishes/poke-chicken-teriyaki.webp" alt="" style={{ left: '30%', top: '2%', width: '62%', '--r': '5deg', '--sw': '-1.6deg', '--t': '9s' } as React.CSSProperties} />
+            <img className="tray-sway" src="/images/dishes/bowl-trout.webp" alt="" style={{ left: '2%', top: '34%', width: '52%', '--r': '-8deg', '--sw': '1.8deg', '--t': '11s' } as React.CSSProperties} />
+            {/* eslint-enable @next/next/no-img-element */}
+          </div>
         </div>
       </section>
 
-      {/* ───────── builder (one step at a time) ───────── */}
-      <div className="ord-builder" id="builder">
+      <div className={`ord-builder${chosen ? '' : ' solo'}`} id="builder">
         <div className="ord-steps">
           <div className="ord-stepper" role="tablist" aria-label={T.heroCta[l]}>
             {stepTitles.map((t, i) => (
               <button
                 key={i} type="button" role="tab" aria-selected={step === i + 1}
                 className={`ord-stab${step === i + 1 ? ' on' : ''}${step > i + 1 ? ' past' : ''}`}
-                onClick={() => setStep(i + 1)}
+                disabled={i > 0 && !chosen} onClick={() => { setError(''); setStep(i + 1); }}
               >
                 <span className="ord-num">{step > i + 1 ? <Check size={13} strokeWidth={3} /> : i + 1}</span>
                 <span className="ord-stab-t">{t}</span>
@@ -514,7 +639,7 @@ export function OrderExperience() {
           </div>
 
           <section className="ord-card ord-step">
-            {/* 1 — program, calories, duration */}
+            {/* 1 — choose or calculate, then the calories, then the duration */}
             {step === 1 && (
               <>
                 {menuStatus === 'loading' && <p className="ord-note">{T.loadingMenu[l]}</p>}
@@ -524,73 +649,46 @@ export function OrderExperience() {
                     {T.noRations[l]} <a href={CONTACT.phoneHref} style={{ color: 'inherit', fontWeight: 800 }}>{CONTACT.phone}</a>
                   </div>
                 )}
-                {menuReady && (
-                  <div className="q-entry">
-                    {profileSet && calc ? (
-                      <>
-                        <div className="q-entry-info">
-                          <b>{T[profile.sex][l]} · {profile.age} {T.yrs[l]} · {profile.heightCm} {T.cm[l]} · {profile.weightKg} {T.kg[l]}</b>
-                          <small>{T.calcResult[l].replace('{need}', String(calc.maintain)).replace('{target}', String(calc.target))}</small>
-                        </div>
-                        <div className="q-entry-actions">
-                          <button type="button" className="ord-btn-ghost" onClick={() => setQuizOpen(true)}>{T.quizEdit[l]}</button>
-                          <button type="button" className="ord-btn-ghost" onClick={resetQuiz}>{T.quizReset[l]}</button>
-                        </div>
-                      </>
-                    ) : (
-                      <>
-                        <div className="q-entry-info">
-                          <b>{T.quizTitle[l]}</b>
-                          <small>{T.quizSub[l]}</small>
-                        </div>
-                        <button type="button" className="ord-cta" onClick={() => setQuizOpen(true)}><Sparkles size={17} /> {T.quizBtn[l]}</button>
-                      </>
-                    )}
-                  </div>
+                {canOrder && choice === 'none' && (
+                  <RationChoice locale={l} levels={okLevels} onPick={() => setChoice('list')} onCalculate={() => setQuizOpen(true)} />
                 )}
-
-                {canOrder && (
+                {canOrder && choice === 'list' && (
+                  <LevelList
+                    locale={l} levels={okLevels} value={null} onPick={pickLevel} best={recommended?.cal}
+                    min={Math.min(...allowedNow.map(o => o.cal))} onCalculate={() => setQuizOpen(true)} wide focus
+                  />
+                )}
+                {canOrder && chosen && (
                   <>
-                    <span className="ord-label">{T.pickCal[l]}</span>
-                    <div className="ord-levels">
-                      {CALORIE_LEVELS.map(o => {
-                        const st: 'ok' | 'menu' | 'soon' = o.enabled === false ? 'soon' : isViable(o.meals, o.cal, dishes) ? 'ok' : 'menu';
-                        const low = st === 'ok' && !allowedNow.some(a => a.cal === o.cal);
-                        const delta = calc && st === 'ok' && !low ? o.cal - calc.maintain : null;
-                        return (
-                          <button
-                            key={o.cal} type="button" className={`ord-chip${st !== 'ok' || low ? ' off' : ''}`}
-                            disabled={st !== 'ok' || low} aria-pressed={st === 'ok' && !low && o.cal === calories} onClick={() => setCalories(o.cal)}
-                          >
-                            {st === 'ok' && !low && recommended?.cal === o.cal && <span className="ord-rec">{T.recommended[l]}</span>}
-                            <span className="lv-kcal">{o.cal} <em>{T.kcal[l]}</em></span>
-                            {st === 'ok' && !low ? (
-                              <>
-                                <small>{o.meals} {mealsWord(o.meals, l)}</small>
-                                <b className="lv-price">{perDayOf(o.meals, o.cal, 30)} GEL/{T.perDay[l]}</b>
-                              </>
-                            ) : (
-                              <small>{low ? T.tooLow[l] : st === 'soon' ? T.soon[l] : T.inWork[l]}</small>
-                            )}
-                            {delta !== null && <small className="lv-delta">{delta > 0 ? '+' : ''}{delta} {T.kcal[l]} {T.vsNeed[l]}</small>}
-                          </button>
-                        );
-                      })}
+                    <div className="ord-picked">
+                      <div>
+                        <h2>{calories} {T.kcal[l]}, {dishesWord(meals, l)}</h2>
+                        {profileSet && calc && (
+                          <p>
+                            {T.homeSaved[l].replace('{who}', `${T[profile.sex][l].toLowerCase()}, ${profile.age} ${T.yrs[l]}, ${profile.weightKg} ${T.kg[l]}`)}{' '}
+                            {T.calcResult[l].replace('{need}', String(calc.maintain)).replace('{target}', String(calc.target))}
+                          </p>
+                        )}
+                      </div>
+                      <div>
+                        <button type="button" className="mn-swap" onClick={() => setChoice('list')}>{T.choChange[l]}</button>
+                        <button type="button" className="mn-swap" onClick={() => setQuizOpen(true)}>{profileSet ? T.homeRecalc[l] : T.homeCalcShort[l]}</button>
+                      </div>
                     </div>
+                    {exampleDay.length > 0 && <DayTable locale={l} day={exampleDay} meals={meals} small />}
 
-                    <span className="ord-label">{T.s3[l]}</span>
-                    <div className="ord-durs">
+                    <h2 className="ord-ask">{T.durAsk[l]}</h2>
+                    <div className="op-durs">
                       {DURATIONS.map(d => {
                         const full = rationPrice(meals, calories, d.days);
                         const trialDay = rationPrice(meals, calories, 2) / 2;
                         const saving = Math.round((1 - full / d.days / trialDay) * 100);
                         return (
-                          <button key={d.days} type="button" className="ord-dur" aria-pressed={d.days === duration} onClick={() => { setDuration(d.days); setMenuDay(0); }}>
-                            {saving > 0 && <span className="save">-{saving}%</span>}
-                            <b>{d.days}</b>
-                            <span>{d.days === 2 ? T.trial[l] : T.days[l]}</span>
-                            <em>{full} GEL</em>
-                            <small>{Math.round(full / d.days)}/{T.perDay[l]}</small>
+                          <button key={d.days} type="button" className="op" aria-pressed={d.days === duration} onClick={() => { setDuration(d.days); setMenuDay(0); }}>
+                            <b>{d.days} <i>{daysWord(d.days, l)}</i></b>
+                            <strong>{full} GEL</strong>
+                            <small>{Math.round(full / d.days)} GEL/{T.perDay[l]}</small>
+                            <em>{saving > 0 ? `−${saving}%` : T.trial[l]}</em>
                           </button>
                         );
                       })}
@@ -602,46 +700,43 @@ export function OrderExperience() {
 
             {/* 2 — start date & delivery time */}
             {step === 2 && (
-              <div className="ord-start">
-                <div>
-                  <label className="ord-label" htmlFor="o-start">{T.startDate[l]}</label>
-                  <div style={{ position: 'relative' }}>
-                    <select
-                      id="o-start" className="ord-input" style={{ appearance: 'none', paddingRight: 40 }}
-                      value={startKey} onChange={e => { setStartKey(e.target.value); setMenuDay(0); }}
-                    >
+              <>
+                <h2 className="ord-ask">{T.startAsk[l]}</h2>
+                {mounted && (
+                  <>
+                    <div className="op-dates">
                       {startOptions.map(d => (
-                        <option key={dayKey(d)} value={dayKey(d)}>{fmtDate(d, l, { weekday: 'long', day: 'numeric', month: 'long' })}</option>
+                        <button
+                          key={dayKey(d)} type="button" className="op" aria-pressed={dayKey(d) === startKey}
+                          aria-label={fmtDate(d, l, { weekday: 'long', day: 'numeric', month: 'long' })}
+                          onClick={() => { setStartKey(dayKey(d)); setMenuDay(0); }}
+                        >
+                          <small>{fmtDate(d, l, { weekday: 'short' })}</small>
+                          <b>{d.getDate()}</b>
+                          <small>{fmtDate(d, l, { month: 'short' })}</small>
+                        </button>
                       ))}
-                    </select>
-                    <ChevronDown size={18} style={{ position: 'absolute', right: 14, top: 14, pointerEvents: 'none', color: '#94a3b8' }} />
-                  </div>
-                  {mounted && (
-                    <p className="ord-note">
-                      {fmtDate(startDate, l, { day: 'numeric', month: 'long' })} – {fmtDate(endDate, l, { day: 'numeric', month: 'long' })} · {duration} {T.days[l]}
+                    </div>
+                    <p className="ord-period" role="status">
+                      {fmtDate(startDate, l, { day: 'numeric', month: 'long' })} – {fmtDate(endDate, l, { day: 'numeric', month: 'long' })}, {duration} {daysWord(duration, l)}
                     </p>
-                  )}
+                  </>
+                )}
+                <h2 className="ord-ask">{T.slotAsk[l]}</h2>
+                <div className="op-slots">
+                  {SLOTS.map(sl => <button key={sl.id} type="button" className="op" aria-pressed={sl.id === slot} onClick={() => setSlot(sl.id)}><b>{sl.time.replace(/ /g, '')}</b></button>)}
                 </div>
-                <div>
-                  <label className="ord-label" htmlFor="o-slot">{T.slot[l]}</label>
-                  <div style={{ position: 'relative' }}>
-                    <select
-                      id="o-slot" className="ord-input" style={{ appearance: 'none', paddingRight: 40 }}
-                      value={slot} onChange={e => setSlot(e.target.value as SlotId)}
-                    >
-                      {SLOTS.map(sl => <option key={sl.id} value={sl.id}>{sl.time}</option>)}
-                    </select>
-                    <ChevronDown size={18} style={{ position: 'absolute', right: 14, top: 14, pointerEvents: 'none', color: '#94a3b8' }} />
-                  </div>
-                </div>
-                <p className="ord-note" style={{ gridColumn: '1 / -1' }}>{T.startHint[l]}</p>
-              </div>
+                <p className="ord-period">{T.startHint[l]}</p>
+              </>
             )}
 
             {/* 3 — the week's menu with day totals */}
             {step === 3 && (
               <>
-                <p className="ord-hint">{T.menuHint[l]}</p>
+                <div className="mn-ready">
+                  <h2>{T.menuReadyTitle[l]}</h2>
+                  <p>{T.menuReadyText[l].replace('{n}', `${meals} ${mealsWord(meals, l)}`).replace('{kcal}', String(calories))}</p>
+                </div>
                 {menuStatus === 'loading' && <p className="ord-note">{T.loadingMenu[l]}</p>}
                 {menuStatus === 'error' && <div className="ord-error" role="alert">{T.menuError[l]}</div>}
                 {mounted && menuReady && (
@@ -654,74 +749,83 @@ export function OrderExperience() {
                         </button>
                       ))}
                     </div>
+                    {hidden.length > 0 && (
+                      <div className="mn-hidden">
+                        <span>{T.hiddenTitle[l]}:</span>
+                        {hidden.map(id => {
+                          const d = dishes.find(x => x.id === id);
+                          if (!d) return null;
+                          return (
+                            <button key={id} type="button" onClick={() => unhideDish(id)} aria-label={`${T.unhide[l]}: ${d.name[l]}`} title={T.unhide[l]}>
+                              {d.name[l]} <X size={14} aria-hidden />
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
                     {dayMenu.length === 0 && <p className="ord-note">{T.menuEmpty[l]}</p>}
-                    <div className="ord-meals">
-                      {dayMenu.map(({ key, baseId, dish, swapped, removed }, i) => {
+                    <ul className="mn-list">
+                      {dayMenu.map(({ key, baseId, dish, swapped, removed }) => {
+                        const kind = T.mealName[dish.mealType]?.[l] ?? dish.mealType;
+                        const auto = swapped && hidden.includes(autoKeys.current.get(key) ?? '');
+                        const undo = () => setSwaps(p => { const n = { ...p }; delete n[key]; return n; });
                         if (removed) {
                           return (
-                            <article key={key + 'x'} className="ord-meal removed">
-                              <div className="ord-meal-body">
-                                <span className="ord-meal-kind">{T.mealName[dish.mealType]?.[l] ?? dish.mealType} · {T.removedLabel[l]}</span>
-                                <h4>{dish.name[l]}</h4>
-                                <button type="button" className="ord-swap" onClick={() => setSwaps(p => { const n = { ...p }; delete n[key]; return n; })}>
-                                  <Repeat size={15} /> {T.restoreDish[l]}
-                                </button>
-                              </div>
-                            </article>
+                            <li key={key + 'x'} className="mn-row removed">
+                              <div className="mn-text"><span>{kind}, {T.removedLabel[l]}</span><h3>{dish.name[l]}</h3></div>
+                              <div className="mn-acts"><button type="button" className="mn-swap" onClick={undo}>{T.restoreDish[l]}</button></div>
+                            </li>
                           );
                         }
                         const has = allergensOf(dish);
                         return (
-                          <article key={key + dish.id} className="ord-meal" style={{ animationDelay: `${i * 50}ms` }}>
-                            <div className="ord-meal-img">
-                              <DishImage src={dish.image} alt={dish.name[l]} />
-                              {videoSrc(dish.slug, false) && (
-                                <button type="button" className="ord-meal-play" onClick={() => setVideoDish(dish)} aria-label={`${T.watch[l]}: ${dish.name[l]}`}>
-                                  <Play size={14} /> {T.watch[l]}
-                                </button>
-                              )}
+                          <li key={key + dish.id} className="mn-row">
+                            <div className="mn-img"><DishThumb dish={dish} sizes="160px" kcalWord={T.kcal[l]} /></div>
+                            <div className="mn-text">
+                              <span>{kind}{swapped && `, ${auto ? T.hiddenSwapped[l] : T.swapped[l]}`}</span>
+                              <h3>{dish.name[l]}</h3>
+                              <p>{dish.macros.calories} {T.kcal[l]}, {T.homeProtein[l].toLowerCase()} {Math.round(dish.macros.protein)}{'\u00a0'}{T.grams[l]}</p>
+                              <details>
+                                <summary>{T.ingredients[l]}</summary>
+                                <p>{dish.ingredients[l].map(plainIngredient).join(', ')}.</p>
+                                <p>
+                                  {T.homeFat[l]} {Math.round(dish.macros.fat)} {T.grams[l]}, {T.homeCarbs[l].toLowerCase()} {Math.round(dish.macros.carbs)} {T.grams[l]}
+                                  {dish.macros.weightGrams > 0 && `, ${T.homeWeight[l].toLowerCase()} ${dish.macros.weightGrams} ${T.grams[l]}`}
+                                </p>
+                                {videoSrc(dish.slug, false) && (
+                                  <button type="button" className="mn-video" onClick={() => setVideoDish(dish)}><Play size={14} /> {T.watch[l]}</button>
+                                )}
+                              </details>
+                              {has.length > 0 && <p className="mn-has">{T.contains[l]}: {has.join(', ').toLowerCase()}</p>}
                             </div>
-                            <div className="ord-meal-body">
-                              <span className="ord-meal-kind">{T.mealName[dish.mealType]?.[l] ?? dish.mealType}</span>
-                              <h4>{dish.name[l]}</h4>
-                              <div className="ord-macros">
-                                <span>{dish.macros.calories} {T.kcal[l]}</span>
-                                <span>{T.protein[l]} {dish.macros.protein}</span>
-                                <span>{T.fat[l]} {dish.macros.fat}</span>
-                                <span>{T.carbs[l]} {dish.macros.carbs}</span>
-                                {dish.macros.weightGrams > 0 && <span>{dish.macros.weightGrams} {T.grams[l]}</span>}
-                              </div>
-                              <div className="ord-ing">{dish.ingredients[l].slice(0, 5).map(plainIngredient).join(' · ')}</div>
-                              {has.length > 0 && <div className="ord-contains">{T.contains[l]}: {has.join(', ')}</div>}
-                              <button type="button" className={`ord-swap ${swapped ? 'on' : ''}`} onClick={() => setSwapFor({ key, dish, baseId })}>
-                                <Repeat size={15} /> {swapped ? T.swapped[l] : T.swap[l]}
-                              </button>
+                            <div className="mn-acts">
+                              <button type="button" className="mn-swap" onClick={() => setSwapFor({ key, dish, baseId })} aria-label={`${T.swap[l]}: ${dish.name[l]}`}>{T.swap[l]}</button>
+                              {swapped && !auto && <button type="button" className="mn-undo" onClick={undo}>{T.restoreDish[l]}</button>}
                             </div>
-                          </article>
+                          </li>
                         );
                       })}
-                    </div>
+                    </ul>
 
-                    <div className="ord-daytotal">
-                      <div className="ord-daytotal-head">
-                        <b>{T.dayTotal[l]}</b>
-                        <span>{meals} {mealsWord(meals, l)}</span>
+                    {surplus && (
+                      <div className="ord-surplus" role="status">
+                        <span><b>{T.surplus[l].replace('{kcal}', String(surplus.over)).replace('{ration}', String(calories))}</b></span>
+                        {surplus.fix ? (
+                          <>
+                            <span>{T.surplusFix[l].replace('{dish}', surplus.fix.dish.name[l]).replace('{kcal}', String(surplus.fix.dish.macros.calories))}</span>
+                            <button type="button" className="mn-swap" onClick={() => setSwaps(p => ({ ...p, [surplus.fix!.key]: REMOVED }))}>{T.removeDish[l]}</button>
+                          </>
+                        ) : <span>{T.surplusNoFix[l]}</span>}
                       </div>
-                      <div className="ord-daytotal-grid">
-                        {[
-                          // green = this number is on target (calories: 3% under .. 5% over; protein: not short; fat / carbs: within 15%)
-                          { v: dayTotals.kcal, label: T.kcal[l], want: calories, hit: calories > 0 && dayTotals.kcal >= calories * 0.97 && dayTotals.kcal <= calories * 1.05 },
-                          { v: Math.round(dayTotals.p), label: T.protein[l], want: macroGoal?.protein, hit: Boolean(macroGoal) && dayTotals.p >= macroGoal!.protein * 0.93 && dayTotals.p <= macroGoal!.protein * 1.3 },
-                          { v: Math.round(dayTotals.f), label: T.fat[l], want: macroGoal?.fat, hit: Boolean(macroGoal) && Math.abs(dayTotals.f - macroGoal!.fat) <= macroGoal!.fat * 0.15 },
-                          { v: Math.round(dayTotals.c), label: T.carbs[l], want: macroGoal?.carbs, hit: Boolean(macroGoal) && Math.abs(dayTotals.c - macroGoal!.carbs) <= macroGoal!.carbs * 0.15 },
-                        ].map(x => (
-                          <div key={x.label} className={x.hit ? 'hit' : ''}>
-                            <strong>{x.v}</strong>
-                            <small>{x.label}</small>
-                            {x.want ? <em>{T.goalWord[l]} {x.want}</em> : null}
-                          </div>
-                        ))}
-                      </div>
+                    )}
+                    {!surplus && menuWarning && <p className="ord-warn mn-warn"><AlertTriangle size={16} /> {menuWarning}</p>}
+
+                    <div className="mn-total">
+                      <b>{T.dayTotal[l]}</b>
+                      <span>{dayTotals.kcal} {T.kcal[l]}, {fillMacros(T.homeMacros[l], dayTotals)}</span>
+                    </div>
+                    <details className="mn-more">
+                      <summary>{T.menuDetails[l]}</summary>
                       <p>
                         {T.dayMenuNote[l]
                           .replace('{kcal}', String(calories))
@@ -729,39 +833,16 @@ export function OrderExperience() {
                           .replace('{diff}', `${diffPct > 0 ? '+' : ''}${diffPct}%`)}
                       </p>
                       {macroGoal && (
-                        <p className="ord-goalline">
-                          {T.macroGoalLine[l].replace('{p}', String(macroGoal.protein)).replace('{f}', String(macroGoal.fat)).replace('{c}', String(macroGoal.carbs))}
-                        </p>
+                        <p>{T.macroGoalLine[l].replace('{p}', String(macroGoal.protein)).replace('{f}', String(macroGoal.fat)).replace('{c}', String(macroGoal.carbs))}</p>
+                      )}
+                      {week && calc && (
+                        <>
+                          <p>{T.weekAvg[l].replace('{kcal}', String(week.avg.kcal)).replace('{p}', String(week.avg.p)).replace('{f}', String(week.avg.f)).replace('{c}', String(week.avg.c))}</p>
+                          <p>{T.weekVsNeed[l].replace('{need}', String(week.need)).replace('{delta}', `${week.delta > 0 ? '+' : ''}${week.delta}`).replace('{pct}', `${week.pct > 0 ? '+' : ''}${week.pct}`)}</p>
+                        </>
                       )}
                       {week?.onTarget && <p className="ord-weekok"><Check size={15} strokeWidth={3} /> {T.weekOk[l]}</p>}
-                      {week && calc && (
-                        <p className="ord-goalline" style={{ color: 'var(--o-text)' }}>
-                          {T.weekAvg[l].replace('{kcal}', String(week.avg.kcal)).replace('{p}', String(week.avg.p)).replace('{f}', String(week.avg.f)).replace('{c}', String(week.avg.c))}
-                          <br />
-                          {T.weekVsNeed[l].replace('{need}', String(week.need)).replace('{delta}', `${week.delta > 0 ? '+' : ''}${week.delta}`).replace('{pct}', `${week.pct > 0 ? '+' : ''}${week.pct}`)}
-                        </p>
-                      )}
-                      {week?.tooLow && <p className="ord-warn" style={{ marginTop: 6 }}><AlertTriangle size={14} /> {T.deficitHigh[l]}</p>}
-                      {week?.tooHigh && <p className="ord-warn" style={{ marginTop: 6 }}><AlertTriangle size={14} /> {T.surplusWeek[l]}</p>}
-                      {proteinShort > 0 && <p className="ord-warn" style={{ marginTop: 6 }}><AlertTriangle size={14} /> {T.proteinLow[l].replace('{g}', String(proteinShort))}</p>}
-                      {surplus ? (
-                        <div className="ord-surplus" role="status">
-                          <span><b><AlertTriangle size={14} style={{ display: 'inline', marginRight: 4 }} />{T.surplus[l].replace('{kcal}', String(surplus.over)).replace('{ration}', String(calories))}</b></span>
-                          {surplus.fix ? (
-                            <>
-                              <span>{T.surplusFix[l].replace('{dish}', surplus.fix.dish.name[l]).replace('{kcal}', String(surplus.fix.dish.macros.calories))}</span>
-                              <button type="button" className="ord-swap on" onClick={() => setSwaps(p => ({ ...p, [surplus.fix!.key]: REMOVED }))}>
-                                {T.removeDish[l]}
-                              </button>
-                            </>
-                          ) : (
-                            <span>{T.surplusNoFix[l]}</span>
-                          )}
-                        </div>
-                      ) : (
-                        Math.abs(diffPct) > 15 && <p className="ord-warn" style={{ marginTop: 6 }}><AlertTriangle size={14} /> {T.dayMenuOff[l]}</p>
-                      )}
-                    </div>
+                    </details>
                   </>
                 )}
               </>
@@ -770,6 +851,7 @@ export function OrderExperience() {
             {/* 4 — contacts & payment */}
             {step === 4 && (
               <div className="ord-form-grid">
+                <h2 className="ord-ask full">{T.whoAsk[l]}</h2>
                 <div className="ord-field">
                   <label htmlFor="o-name">{T.name[l]}</label>
                   <input id="o-name" className={`ord-input ${tried && name.trim().length < 2 ? 'bad' : ''}`} value={name} autoComplete="name" onChange={e => setName(e.target.value)} />
@@ -778,8 +860,8 @@ export function OrderExperience() {
                   <label htmlFor="o-phone">{T.phone[l]}</label>
                   <input id="o-phone" className={`ord-input ${tried && !phoneOk ? 'bad' : ''}`} type="tel" inputMode="tel" autoComplete="tel" placeholder="+995 5XX XX XX XX" value={phone} onChange={e => setPhone(e.target.value)} />
                 </div>
-                <div className="ord-field full">
-                  <label>{T.deliveryPoint[l]}</label>
+                <h2 className="ord-ask full">{T.whereAsk[l]}</h2>
+                <div className="ord-field full" id="o-map" tabIndex={-1}>
                   <DeliveryMap
                     locale={l}
                     value={coords}
@@ -798,31 +880,31 @@ export function OrderExperience() {
                   {coords && !zone && <p className="ord-warn" style={{ marginTop: 8 }}><AlertTriangle size={14} /> {T.outOfZone[l]} <a href={CONTACT.phoneHref} style={{ color: 'inherit', fontWeight: 800 }}>{CONTACT.phone}</a></p>}
                 </div>
                 <div className="ord-field full">
-                  <label htmlFor="o-addr"><MapPin size={11} style={{ display: 'inline', marginRight: 4 }} />{T.address[l]}</label>
+                  <label htmlFor="o-addr">{T.address[l]}</label>
                   <input id="o-addr" className={`ord-input ${tried && address.trim().length <= 3 ? 'bad' : ''}`} autoComplete="street-address" placeholder={T.addressPh[l]} value={address} onChange={e => setAddress(e.target.value)} />
                 </div>
                 <div className="ord-field full">
                   <label htmlFor="o-com">{T.comment[l]}</label>
                   <input id="o-com" className="ord-input" value={comment} onChange={e => setComment(e.target.value)} />
                 </div>
+                <h2 className="ord-ask full">{T.payAsk[l]}</h2>
                 <div className="ord-field full">
-                  <label>{T.payment[l]}</label>
                   <div className="ord-pays">
-                    {(['online', 'transfer', 'gym'] as PayId[]).map(p => (
-                      <button key={p} type="button" className="ord-pay" aria-pressed={pay === p} onClick={() => setPay(p)}>
+                    {((testCard ? ['online'] : ['online', 'transfer', 'gym']) as PayId[]).map(p => (
+                      <button key={p} type="button" className="op ord-pay" aria-pressed={pay === p} onClick={() => setPay(p)}>
                         <span><b>{T[PAY_LABEL[p]][l]}</b><small>{T[PAY_SUB[p]][l]}</small>{p === 'online' && <PayIcons />}</span>
-                        {pay === p && <Check size={18} color="#ccff00" />}
+                        {pay === p && <Check size={20} />}
                       </button>
                     ))}
                   </div>
                   {pay === 'gym' && (
                     <>
-                      <span className="ord-label">{T.gymChoose[l]}</span>
+                      <p className="ord-period">{T.gymChoose[l]}</p>
                       <div className="ord-gyms">
                         {GYMS.map(g => (
-                          <button key={g.id} type="button" className="ord-pay" aria-pressed={gymId === g.id} onClick={() => setGymId(g.id)}>
+                          <button key={g.id} type="button" className="op ord-pay" aria-pressed={gymId === g.id} onClick={() => setGymId(g.id)}>
                             <span><b>{g.name}</b><small>{g.address[l]}</small></span>
-                            {gymId === g.id && <Check size={18} color="#ccff00" />}
+                            {gymId === g.id && <Check size={20} />}
                           </button>
                         ))}
                       </div>
@@ -837,52 +919,34 @@ export function OrderExperience() {
         </div>
 
         {/* ───────── summary ───────── */}
-        <aside className="ord-summary" aria-label={T.summary[l]}>
+        {chosen && <aside className="ord-summary" aria-label={T.summary[l]}>
           <h3>{T.summary[l]}</h3>
-          <div className="ord-sum-hero" style={{ '--c': accent } as React.CSSProperties}>
-            <div className="ord-prog-ico" style={{ '--c': accent } as React.CSSProperties}>{PROGRAM_ICON[program.id]}</div>
-            <div>
-              <b>{program.title[l].split(' (')[0]}</b>
-              <small>{calories} {T.kcal[l]} · {meals} {mealsWord(meals, l)} · {duration} {T.days[l]}</small>
-            </div>
-          </div>
+          <div className="ord-row"><span>{T.sPrice[l]}</span><b>{calories} {T.kcal[l]}, {dishesWord(meals, l)}</b></div>
+          <div className="ord-row"><span>{T.sDays[l]}</span><b>{duration} {daysWord(duration, l)}</b></div>
           {mounted && (
             <div className="ord-row"><span>{T.sPeriod[l]}</span><b>{fmtDate(startDate, l, { day: 'numeric', month: 'short' })} – {fmtDate(endDate, l, { day: 'numeric', month: 'short' })}</b></div>
           )}
-          <div className="ord-row"><span>{T.sDelivery[l]}</span><b>{SLOTS.find(s => s.id === slot)?.time}</b></div>
+          <div className="ord-row"><span>{T.slot[l]}</span><b>{SLOTS.find(s => s.id === slot)?.time}</b></div>
           {swapCount > 0 && <div className="ord-row"><span>{T.sSwaps[l]}</span><b>{swapCount}</b></div>}
-          <div className="ord-row"><span>{T.sPrice[l]}</span><b>{price} GEL</b></div>
-          <div className="ord-row"><span><Truck size={13} style={{ display: 'inline', marginRight: 4 }} />{T.sDelivery[l]}</span><b>{!zone ? '—' : zoneFee === 0 ? T.free[l] : `${deliveryTotal} GEL`}</b></div>
-          <div className="ord-total"><span>{T.total[l]}</span><b>{total}<small>GEL</small></b></div>
-          {error && <div className="ord-error" role="alert">{error}</div>}
-          <button type="button" className="ord-submit" onClick={submit} disabled={sending || !canOrder}>
-            {sending ? T.sending[l] : <>{T.submit[l]} <ArrowRight size={19} /></>}
+          <div className="ord-row"><span>{T.sDelivery[l]}</span><b>{!zone ? T.sByAddress[l] : zoneFee === 0 ? T.free[l] : `${deliveryTotal} GEL`}</b></div>
+          <div className="ord-total"><span>{T.total[l]}</span><b>{testCard ? 1 : total}<small>GEL</small></b></div>
+          <p className="ord-secure">{T.homePayText[l]}</p>
+        </aside>}
+      </div>
+
+      {/* phone: the total and the next step stay at the bottom */}
+      {chosen && (
+        <div className="ord-bar">
+          <div><small>{T.total[l]}</small><b>{testCard ? 1 : total} GEL</b></div>
+          <button type="button" className="ord-cta" disabled={sending || !canOrder} onClick={forward}>
+            {sending ? T.sending[l] : <>{nextLabel} {step < LAST_STEP && <ArrowRight size={17} />}</>}
           </button>
-          <div className="ord-secure"><ShieldCheck size={14} /> {T.secure[l]}</div>
-        </aside>
-      </div>
-
-      {/* mobile bottom bar */}
-      <div className="ord-bar">
-        <div><small>{T.total[l]}</small><b>{total} GEL</b></div>
-        <button
-          type="button" className="ord-cta" disabled={sending || !canOrder}
-          onClick={() => (step < LAST_STEP ? goTo(step + 1) : submit())}
-        >
-          {step < LAST_STEP ? T.next[l] : T.submit[l]} <ArrowRight size={17} />
-        </button>
-      </div>
-
-      {/* contacts */}
-      <section className="ord-contacts" aria-label={T.contactsTitle[l]}>
-        <h2>{T.contactsTitle[l]}</h2>
-        <div className="ord-contacts-row">
-          <a className="ord-ccard" href={CONTACT.phoneHref}><Phone size={20} /><span><small>{T.callUs[l]}</small><b>{CONTACT.phone}</b></span></a>
-          <a className="ord-ccard" href={CONTACT.instagram} target="_blank" rel="noopener noreferrer"><InstagramIcon size={20} /><span><small>Instagram</small><b>{CONTACT.instagramHandle}</b></span></a>
         </div>
-      </section>
+      )}
 
-      {quizOpen && <RationQuiz locale={l} initial={profileSet ? profile : null} levels={okLevels} onClose={() => setQuizOpen(false)} onApply={applyQuiz} />}
+      <SiteContacts locale={l} />
+
+      {quiz}
 
       {videoDish && <DishVideoModal dish={videoDish} locale={l} onClose={() => setVideoDish(null)} />}
 
@@ -890,10 +954,12 @@ export function OrderExperience() {
         <SwapSheet
           locale={l}
           current={swapFor.dish}
-          pool={dishes}
+          pool={dishes.filter(d => !hidden.includes(d.id))}
           allergensOf={allergensOf}
           onClose={() => setSwapFor(null)}
-          onPick={d => {
+          onPick={(d, hide) => {
+            if (hide) hideDish(swapFor.dish.id);
+            autoKeys.current.delete(swapFor.key);
             setSwaps(p => {
               const next = { ...p };
               if (d.id === swapFor.baseId) delete next[swapFor.key];

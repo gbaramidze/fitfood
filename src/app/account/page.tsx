@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, CreditCard, LogOut, Phone } from 'lucide-react';
+import { ArrowLeft, Check, CreditCard, LogOut } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
 import { supabase, isSupabaseConfigured } from '@/lib/supabaseClient';
 import { normalizePhone } from '@/lib/phone';
@@ -11,9 +11,13 @@ import { buildMenu } from '@/lib/rationRotation';
 import { parseMacroGoal } from '@/lib/calorieCalc';
 import { mealsFor } from '@/lib/rationOptions';
 import { Locale } from '@/types';
-import { DishImage } from '@/components/order/DishImage';
-import { CONTACT, addDays, dayKey, fmtDate } from '@/components/order/orderData';
+import { TRAY_DECOR, TableDecor } from '@/components/order/TableDecor';
+import { DishThumb } from '@/components/order/DishPic';
+import { SiteContacts } from '@/components/order/HomeLanding';
+import { T, addDays, dayKey, fmtDate } from '@/components/order/orderData';
+import { SiteHeader } from '@/components/order/SiteHeader';
 import '@/components/order/order.css';
+import '@/components/order/site.css';
 
 type Str = Record<Locale, string>;
 const s = (ka: string, ru: string, en: string): Str => ({ ka, ru, en });
@@ -46,7 +50,25 @@ const A = {
   payUnavailable: s('ონლაინ გადახდა ჯერ არ არის ჩართული — მენეჯერი გამოგიგზავნით ბმულს.', 'Онлайн-оплата пока не подключена — менеджер пришлёт ссылку.', 'Online payment is not enabled yet — a manager will send you a link.'),
   noDb: s('სერვისი დროებით მიუწვდომელია.', 'Сервис временно недоступен.', 'Service temporarily unavailable.'),
   loading: s('იტვირთება…', 'Загрузка…', 'Loading…'),
-  back: s('შეკვეთაზე', 'К заказу', 'To ordering'),
+  loginLead: s(
+    'შენი შეკვეთები, მენიუ უახლოესი დღეებისთვის და გადახდა — ერთ ადგილას.',
+    'Ваши заказы, меню на ближайшие дни и оплата — в одном месте.',
+    'Your orders, the menu for the coming days and payment, all in one place.'
+  ),
+  perk1: s('ყოველი დღის მენიუ ფოტოებით და კალორიებით', 'Меню на каждый день с фото и калориями', 'The menu for every day, with photos and calories'),
+  perk2: s('ონლაინ გადახდა ბარათით', 'Оплата картой онлайн', 'Pay online by card'),
+  perk3: s('ყველა შეკვეთის ისტორია', 'История всех заказов', 'The history of all your orders'),
+  phoneTitle: s('შესვლა ტელეფონით', 'Вход по номеру телефона', 'Sign in with your phone'),
+  codeTitle: s('შეიყვანე კოდი', 'Введите код', 'Enter the code'),
+  hello: s('გამარჯობა!', 'Здравствуйте!', 'Hello!'),
+  current: s('მიმდინარე შეკვეთა', 'Текущий заказ', 'Current order'),
+  dayOf: s('დღე {n} / {d}-დან', 'День {n} из {d}', 'Day {n} of {d}'),
+  startsOn: s('იწყება {date}', 'Начнётся {date}', 'Starts on {date}'),
+  history: s('შეკვეთების ისტორია', 'История заказов', 'Order history'),
+  address: s('მისამართი', 'Адрес', 'Address'),
+  kcalDay: s('კკალ დღეში', 'ккал в день', 'kcal a day'),
+  daysWord: s('დღე', 'дней', 'days'),
+
   method: {
     online: s('ონლაინ ბარათით', 'Онлайн картой', 'Online by card'),
     transfer: s('გადარიცხვა ანგარიშზე', 'Перевод на счёт', 'Bank transfer'),
@@ -96,7 +118,10 @@ interface OrderRow {
 
 /** Preview login: this number + code opens a demo account with sample orders. No SMS, no real session, no real data. */
 const DEMO_PHONE = '995579205205';
-const DEMO_CODE = '1222';
+const DEMO_CODE = '1234';
+
+/** 995579205205 -> +995 579 205 205 */
+const prettyPhone = (d: string) => { const x = d.replace(/\D/g, ''); return x.length === 12 ? `+${x.slice(0, 3)} ${x.slice(3, 6)} ${x.slice(6, 9)} ${x.slice(9)}` : `+${x}`; };
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 function demoOrders(): OrderRow[] {
@@ -116,13 +141,13 @@ function demoOrders(): OrderRow[] {
 }
 
 export default function AccountPage() {
-  const { locale: l, setLocale } = useLanguage();
+  const { locale: l } = useLanguage();
   const { dishes } = useRationDishes();
 
   const [token, setToken] = useState<string | null>(null);
   const [userPhone, setUserPhone] = useState('');
   const [ready, setReady] = useState(false);
-  const [phone, setPhone] = useState('+995 ');
+  const [phone, setPhone] = useState('');
   const [step, setStep] = useState<'phone' | 'code'>('phone');
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
@@ -224,127 +249,206 @@ export default function AccountPage() {
     return out;
   }, [orders, dishes]);
 
-  const LANGS: Locale[] = ['ka', 'ru', 'en'];
+  const fill = (t: string, v: Record<string, string | number>) => t.replace(/\{(\w+)\}/g, (_, k) => String(v[k] ?? ''));
+  const shortDate = (d: Date) => fmtDate(d, l, { day: 'numeric', month: 'long' });
+  const current = (orders || []).find(x => x.status !== 'cancelled' && x.status !== 'completed') ?? null;
+  const past = (orders || []).filter(x => x !== current);
+  const [menuDay, setMenuDay] = useState(0);
+  const day = upcoming[Math.min(menuDay, Math.max(0, upcoming.length - 1))];
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+
+  const payButton = (o: OrderRow) => (
+    <button type="button" className="st-btn ac-pay" onClick={() => pay(o.id)} disabled={busy}>
+      <CreditCard size={18} aria-hidden /> {A.pay[l]}, {o.total} GEL
+    </button>
+  );
+  const needsPay = (o: OrderRow) => o.payment_method === 'online' && o.payment_status !== 'paid' && o.status !== 'cancelled';
 
   return (
     <div className="ord-root">
-      <header className="ord-header">
-        <Link href="/" className="ord-brand" aria-label="FitFood">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/images/logo-white.png" alt="FitFood" />
-        </Link>
-        <div className="ord-head-right">
-          <a href={CONTACT.phoneHref} className="ord-hcontact icon" aria-label={CONTACT.phone}><Phone size={16} /></a>
-          <Link href="/" className="ord-back"><ArrowLeft size={16} /><span>{A.back[l]}</span></Link>
-          <div className="ord-lang" role="group" aria-label="Language">
-            {LANGS.map(c => (
-              <button key={c} type="button" aria-pressed={l === c} onClick={() => setLocale(c)}>{c.toUpperCase()}</button>
-            ))}
-          </div>
-        </div>
-      </header>
+      <SiteHeader active="account" />
 
-      <main className="acc-main">
-        <h1 className="acc-title">{A.title[l]}</h1>
-
-        {banner === 'paid' && <div className="acc-banner ok">{A.paidOk[l]}</div>}
-        {banner === 'fail' && <div className="ord-error">{A.payFailed[l]}</div>}
-        {!isSupabaseConfigured && <div className="ord-error">{A.noDb[l]}</div>}
+      <main className="ac">
+        {banner === 'paid' && <div className="ac-note ok" role="status">{A.paidOk[l]}</div>}
+        {banner === 'fail' && <div className="ac-note bad" role="alert">{A.payFailed[l]}</div>}
+        {!isSupabaseConfigured && <div className="ac-note bad">{A.noDb[l]}</div>}
 
         {!ready ? (
-          <p className="ord-note">{A.loading[l]}</p>
+          <p className="ac-loading">{A.loading[l]}</p>
         ) : !token && !demo ? (
-          <section className="ord-card acc-login">
-            {step === 'phone' ? (
-              <>
-                <p className="ord-hint" style={{ margin: '0 0 14px' }}>{A.loginSub[l]}</p>
-                <label className="acc-label" htmlFor="acc-phone">{A.phone[l]}</label>
-                <input id="acc-phone" className="ord-input" type="tel" inputMode="tel" autoComplete="tel" value={phone}
-                  onChange={e => setPhone(e.target.value)} onKeyDown={e => e.key === 'Enter' && sendCode()} />
-                <button type="button" className="ord-submit" style={{ marginTop: 14 }} onClick={sendCode} disabled={busy}>{A.sendCode[l]}</button>
-              </>
-            ) : (
-              <>
-                <p className="ord-hint" style={{ margin: '0 0 14px' }}>{A.codeSent[l]} +{digits}</p>
-                <label className="acc-label" htmlFor="acc-code">{A.code[l]}</label>
-                <input id="acc-code" className="ord-input" inputMode="numeric" autoComplete="one-time-code" maxLength={8} value={code}
-                  onChange={e => setCode(e.target.value.replace(/\D/g, ''))} onKeyDown={e => e.key === 'Enter' && verify()} />
-                <button type="button" className="ord-submit" style={{ marginTop: 14 }} onClick={verify} disabled={busy || code.length < 4}>{A.confirm[l]}</button>
-                <button type="button" className="ord-btn-ghost" style={{ marginTop: 10, width: '100%' }} onClick={() => { setStep('phone'); setCode(''); setMsg(''); }}>{A.change[l]}</button>
-              </>
-            )}
-            {msg && <div className="ord-error" style={{ marginTop: 12 }} role="alert">{msg}</div>}
+          <div className="ac-band">
+          <section className="ac-login" aria-labelledby="ac-title">
+            <div className="ac-login-art">
+              <h1 id="ac-title">{A.title[l]}</h1>
+              <p>{A.loginLead[l]}</p>
+              <ul>
+                {[A.perk1, A.perk2, A.perk3].map(t => <li key={t.ru}><Check size={18} aria-hidden />{t[l]}</li>)}
+              </ul>
+              <div className="ac-trays" aria-hidden>
+                <TableDecor items={TRAY_DECOR} />
+                {/* eslint-disable @next/next/no-img-element */}
+                <img className="tray-sway" style={{ '--sw': '1.6deg', '--t': '9s' } as React.CSSProperties} src="/images/dishes/poke-chicken-teriyaki.webp" alt="" />
+                <img className="tray-sway" style={{ '--sw': '-1.8deg', '--t': '11s' } as React.CSSProperties} src="/images/dishes/bowl-trout.webp" alt="" />
+                <img className="tray-sway" style={{ '--sw': '1.4deg', '--t': '10s' } as React.CSSProperties} src="/images/dishes/crab-roll.webp" alt="" />
+                {/* eslint-enable @next/next/no-img-element */}
+              </div>
+            </div>
+
+            <div className="ac-login-card">
+              {step === 'phone' ? (
+                <form onSubmit={e => { e.preventDefault(); sendCode(); }}>
+                  <h2>{A.phoneTitle[l]}</h2>
+                  <p>{A.loginSub[l]}</p>
+                  <label className="ac-label" htmlFor="acc-phone">{A.phone[l]}</label>
+                  <div className="ac-phone">
+                    <span aria-hidden>+995</span>
+                    <input id="acc-phone" type="tel" inputMode="tel" autoComplete="tel-national" placeholder="5XX XX XX XX" value={phone}
+                      onChange={e => setPhone(e.target.value)} autoFocus />
+                  </div>
+                  <button type="submit" className="st-btn ac-submit" disabled={busy || !digits}>{A.sendCode[l]}</button>
+                </form>
+              ) : (
+                <form onSubmit={e => { e.preventDefault(); verify(); }}>
+                  <button type="button" className="ac-back" onClick={() => { setStep('phone'); setCode(''); setMsg(''); }}>
+                    <ArrowLeft size={18} aria-hidden /> {A.change[l]}
+                  </button>
+                  <h2>{A.codeTitle[l]}</h2>
+                  <p>{A.codeSent[l]} <b>{prettyPhone(digits)}</b></p>
+                  <label className="ac-label" htmlFor="acc-code">{A.code[l]}</label>
+                  <input id="acc-code" className="ac-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code}
+                    onChange={e => setCode(e.target.value.replace(/\D/g, ''))} autoFocus placeholder="••••" />
+                  <button type="submit" className="st-btn ac-submit" disabled={busy || code.length < 4}>{A.confirm[l]}</button>
+                </form>
+              )}
+              {msg && <p className="ac-err" role="alert">{msg}</p>}
+            </div>
           </section>
+          </div>
         ) : (
           <>
-            <div className="acc-bar">
-              <span>+{demo ? DEMO_PHONE : userPhone}</span>
-              <button type="button" className="ord-btn-ghost" onClick={logout}><LogOut size={15} style={{ marginRight: 6, verticalAlign: -2 }} />{A.logout[l]}</button>
-            </div>
-            {demo && <div className="acc-banner ok">{A.demoBanner[l]}</div>}
-            {msg && <div className="ord-error" role="alert">{msg}</div>}
-
-            <h2 className="acc-h2">{A.orders[l]}</h2>
-            {orders === null ? (
-              <p className="ord-note">{A.loading[l]}</p>
-            ) : orders.length === 0 ? (
-              <section className="ord-card">
-                <p className="ord-hint" style={{ margin: '0 0 14px' }}>{A.none[l]}</p>
-                <Link href="/" className="ord-cta" style={{ textDecoration: 'none' }}>{A.newOrder[l]}</Link>
-              </section>
-            ) : (
-              <div className="acc-orders">
-                {orders.map(o => {
-                  const start = new Date(o.start_date + 'T00:00:00');
-                  const needsPay = o.payment_method === 'online' && o.payment_status !== 'paid' && o.status !== 'cancelled';
-                  return (
-                    <article key={o.id} className="ord-card acc-order">
-                      <div className="acc-order-head">
-                        <b>{o.id}</b>
-                        <span className={`acc-pill ${o.payment_status}`}>{A.payStatus[o.payment_status]?.[l] ?? o.payment_status}</span>
-                        <span className="acc-pill">{A.status[o.status]?.[l] ?? o.status}</span>
-                      </div>
-                      <div className="ord-row"><span>{o.program_title}</span><b>{o.calories} · {o.days}</b></div>
-                      <div className="ord-row"><span>{A.period[l]}</span><b>{fmtDate(start, l, { day: 'numeric', month: 'short' })} – {fmtDate(addDays(start, o.days - 1), l, { day: 'numeric', month: 'short' })}</b></div>
-                      <div className="ord-row"><span>{A.delivery[l]}</span><b>{o.delivery_slot}</b></div>
-                      <div className="ord-row"><span>{A.method[o.payment_method]?.[l] ?? o.payment_method}</span><b>{o.payment_code && o.payment_status !== 'paid' ? `${A.payCode[l]}: ${o.payment_code.slice(0, 3)}-${o.payment_code.slice(3)}` : ''}</b></div>
-                      <div className="ord-row"><span>{A.total[l]}</span><b style={{ color: 'var(--o-lime)' }}>{o.total} GEL</b></div>
-                      {needsPay && (
-                        <button type="button" className="ord-submit" style={{ marginTop: 14 }} onClick={() => pay(o.id)} disabled={busy}>
-                          <CreditCard size={18} /> {A.pay[l]} · {o.total} GEL
-                        </button>
-                      )}
-                    </article>
-                  );
-                })}
-              </div>
-            )}
-
-            {upcoming.length > 0 && (
-              <>
-                <h2 className="acc-h2">{A.upcoming[l]}</h2>
-                <div className="acc-days">
-                  {upcoming.map(({ date, meals }) => (
-                    <section key={dayKey(date)} className="ord-card acc-day">
-                      <h3>{fmtDate(date, l, { weekday: 'long', day: 'numeric', month: 'long' })}</h3>
-                      {meals.length === 0 ? <p className="ord-note">—</p> : meals.map(({ slot, dish: m }) => (
-                        <div key={`${slot}-${m.id}`} className="acc-meal">
-                          <DishImage src={m.image} alt={m.name[l]} />
-                          <div>
-                            <small>{A.meal[m.mealType]?.[l] ?? m.mealType}</small>
-                            <b>{m.name[l]}</b>
-                            <span>{m.macros.calories} · {m.macros.protein}/{m.macros.fat}/{m.macros.carbs}</span>
-                          </div>
-                        </div>
-                      ))}
-                    </section>
-                  ))}
+            <section className="ac-top">
+              <div className="ac-top-in">
+                <div>
+                  <h1>{A.hello[l]}</h1>
+                  <p>{prettyPhone(demo ? DEMO_PHONE : userPhone)}</p>
                 </div>
-              </>
-            )}
+                <div className="ac-top-acts">
+                  <Link href="/#order" className="st-btn">{A.newOrder[l]}</Link>
+                  <button type="button" className="st-btn ghost" onClick={logout}><LogOut size={17} aria-hidden /> {A.logout[l]}</button>
+                </div>
+              </div>
+            </section>
+
+            <div className="ac-body">
+              {demo && <div className="ac-note demo">{A.demoBanner[l]}</div>}
+              {msg && <div className="ac-note bad" role="alert">{msg}</div>}
+
+              {orders === null ? (
+                <p className="ac-loading">{A.loading[l]}</p>
+              ) : orders.length === 0 ? (
+                <section className="ac-empty">
+                  <h2>{A.none[l]}</h2>
+                  <Link href="/#order" className="st-btn">{A.newOrder[l]}</Link>
+                </section>
+              ) : (
+                <>
+                  {current && (() => {
+                    const start = new Date(current.start_date + 'T00:00:00');
+                    const end = addDays(start, current.days - 1);
+                    const n = Math.floor((today.getTime() - start.getTime()) / 864e5) + 1;
+                    const started = n >= 1;
+                    return (
+                      <section className="ac-current" aria-labelledby="ac-cur">
+                        <div className="ac-cur-main">
+                          <span className="ac-kicker" id="ac-cur">{A.current[l]}, {current.id}</span>
+                          <h2>{current.calories} <small>{A.kcalDay[l]}</small></h2>
+                          <p className="ac-cur-prog">{current.program_title}, {current.days} {A.daysWord[l]}</p>
+                          <div className="ac-progress">
+                            <div className="ac-progress-bar"><i style={{ width: `${started ? Math.min(100, (n / current.days) * 100) : 0}%` }} /></div>
+                            <span>{started ? fill(A.dayOf[l], { n: Math.min(n, current.days), d: current.days }) : fill(A.startsOn[l], { date: shortDate(start) })}</span>
+                          </div>
+                          <dl>
+                            <div><dt>{A.period[l]}</dt><dd>{shortDate(start)} – {shortDate(end)}</dd></div>
+                            <div><dt>{A.delivery[l]}</dt><dd>{current.delivery_slot}</dd></div>
+                            {current.address && <div><dt>{A.address[l]}</dt><dd>{current.address}</dd></div>}
+                          </dl>
+                        </div>
+                        <div className="ac-cur-side">
+                          <div className="ac-pills">
+                            <span className={`ac-pill ${current.payment_status}`}>{A.payStatus[current.payment_status]?.[l] ?? current.payment_status}</span>
+                            <span className="ac-pill">{A.status[current.status]?.[l] ?? current.status}</span>
+                          </div>
+                          <span className="ac-total-label">{A.total[l]}</span>
+                          <b className="ac-total">{current.total} <small>GEL</small></b>
+                          <span className="ac-method">
+                            {A.method[current.payment_method]?.[l] ?? current.payment_method}
+                            {current.payment_code && current.payment_status !== 'paid' && `. ${A.payCode[l]}: ${current.payment_code.slice(0, 3)}-${current.payment_code.slice(3)}`}
+                          </span>
+                          {needsPay(current) && payButton(current)}
+                        </div>
+                      </section>
+                    );
+                  })()}
+
+                  {upcoming.length > 0 && day && (
+                    <section className="ac-menu" aria-labelledby="ac-menu-title">
+                      <h2 id="ac-menu-title">{A.upcoming[l]}</h2>
+                      <div className="ord-menu-days ac-days">
+                        {upcoming.map(({ date }, i) => (
+                          <button key={dayKey(date)} type="button" className="ord-mday" aria-pressed={i === menuDay} onClick={() => setMenuDay(i)}>
+                            <small>{fmtDate(date, l, { weekday: 'short' })}</small>
+                            <b>{fmtDate(date, l, { day: 'numeric', month: 'short' })}</b>
+                          </button>
+                        ))}
+                      </div>
+                      <ul className="st-grid ac-grid">
+                        {day.meals.map(({ slot, dish: m }) => (
+                          <li key={`${slot}-${m.id}`}>
+                            <figure className="st-dish">
+                              <div className="st-dish-img"><DishThumb dish={m} sizes="(max-width: 700px) 50vw, 20vw" kcalWord={T.kcal[l]} /></div>
+                              <figcaption>
+                                <span>{A.meal[m.mealType]?.[l] ?? m.mealType}</span>
+                                <b>{m.name[l]}</b>
+                                <small>{m.macros.calories} {T.kcal[l]}, {T.homeProtein[l].toLowerCase()} {Math.round(m.macros.protein)} {T.grams[l]}</small>
+                              </figcaption>
+                            </figure>
+                          </li>
+                        ))}
+                      </ul>
+                    </section>
+                  )}
+
+                  {past.length > 0 && (
+                    <section className="ac-history" aria-labelledby="ac-hist">
+                      <h2 id="ac-hist">{A.history[l]}</h2>
+                      <ul>
+                        {past.map(o => {
+                          const start = new Date(o.start_date + 'T00:00:00');
+                          return (
+                            <li key={o.id}>
+                              <div className="ac-h-main">
+                                <b>{o.program_title}, {o.calories} {T.kcal[l]}</b>
+                                <span>{o.id}, {shortDate(start)} – {shortDate(addDays(start, o.days - 1))}</span>
+                              </div>
+                              <div className="ac-pills">
+                                <span className={`ac-pill ${o.payment_status}`}>{A.payStatus[o.payment_status]?.[l] ?? o.payment_status}</span>
+                                <span className="ac-pill">{A.status[o.status]?.[l] ?? o.status}</span>
+                              </div>
+                              <b className="ac-h-total">{o.total} GEL</b>
+                              {needsPay(o) && payButton(o)}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </section>
+                  )}
+                </>
+              )}
+            </div>
           </>
         )}
       </main>
+      <SiteContacts locale={l} />
     </div>
   );
 }

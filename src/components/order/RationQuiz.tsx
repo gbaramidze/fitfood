@@ -67,6 +67,15 @@ export function RationQuiz({ locale: l, initial, levels, onClose, onApply }: Pro
     };
   }, [onClose]);
 
+  /** typical height and weight to start the rulers from; another sex means another person, so they start over */
+  const pickSex = (v: Sex) => {
+    if (v !== sex) {
+      setHeight(v === 'female' ? 165 : DEFAULT_PROFILE.heightCm);
+      setWeight(v === 'female' ? 62 : DEFAULT_PROFILE.weightKg);
+    }
+    setSex(v);
+  };
+
   const complete = sex !== null && activity !== null && goal !== null;
   const profile: ClientProfile | null = complete ? { sex, age, heightCm, weightKg, activity, goal } : null;
   const calc = useMemo(() => (profile ? calcCalories(profile) : null), [profile?.sex, profile?.age, profile?.heightCm, profile?.weightKg, profile?.activity, profile?.goal]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -132,7 +141,7 @@ export function RationQuiz({ locale: l, initial, levels, onClose, onApply }: Pro
 
   return (
     <div className="q-back" role="presentation" onClick={onClose}>
-      <div className="q-modal" role="dialog" aria-modal="true" aria-label={T.quizBtn[l]} onClick={e => e.stopPropagation()}>
+      <div className={`q-modal${id === 'result' ? ' res' : ''}`} role="dialog" aria-modal="true" aria-label={T.quizBtn[l]} onClick={e => e.stopPropagation()}>
         <header className="q-head">
           {i > 0 ? (
             <button type="button" className="q-icon" onClick={() => go(i - 1)} aria-label={T.prev[l]}><ArrowLeft size={20} /></button>
@@ -149,7 +158,7 @@ export function RationQuiz({ locale: l, initial, levels, onClose, onApply }: Pro
           {id === 'sex' && (
             <div className="q-cards two">
               {sexOpt.map(o => (
-                <button key={o.v} type="button" className="q-card big" aria-pressed={sex === o.v} onClick={() => answer(() => setSex(o.v))}>
+                <button key={o.v} type="button" className="q-card big" aria-pressed={sex === o.v} onClick={() => answer(() => pickSex(o.v))}>
                   <span className="q-sym">{o.icon}</span>
                   <b>{o.label}</b>
                 </button>
@@ -207,6 +216,7 @@ export function RationQuiz({ locale: l, initial, levels, onClose, onApply }: Pro
               <p>{T.calcResult[l].replace('{need}', String(calc.maintain)).replace('{target}', String(calc.target))}</p>
               {calc.raisedToSafeMin && <p className="ord-warn"><AlertTriangle size={14} /> {T.calcSafe[l]}</p>}
 
+              <div className="q-panels">
               {/* body mass index */}
               <section className="q-panel">
                 <h4>{T.rBody[l]}</h4>
@@ -268,6 +278,7 @@ export function RationQuiz({ locale: l, initial, levels, onClose, onApply }: Pro
                   <b>{report.weeklyKg === 0 ? T.rPaceKeep[l] : T.rPaceText[l].replace('{kg}', `${report.weeklyKg > 0 ? '+' : '−'}${Math.abs(report.weeklyKg)}`)}</b>
                 </section>
               </div>
+              </div>
 
               {/* the ration to choose */}
               <h4 className="q-sub">{T.rChoose[l]}</h4>
@@ -300,11 +311,11 @@ export function RationQuiz({ locale: l, initial, levels, onClose, onApply }: Pro
         <footer className="q-foot">
           {id === 'result' ? (
             <button type="button" className="ord-cta q-cta" disabled={chosen === null || !profile} onClick={() => chosen !== null && profile && onApply(profile, chosen)}>
-              <Check size={18} /> {chosen !== null ? T.quizApply[l].replace('{cal}', String(chosen)) : T.next[l]}
+              <Check size={18} /> {chosen !== null ? T.quizApply[l].replace('{cal}', String(chosen)) : T.qPickLevel[l]}
             </button>
           ) : (
             (id === 'age' || id === 'height' || id === 'weight') && (
-              <button type="button" className="ord-cta q-cta" onClick={() => go(i + 1)}>{T.next[l]} <ArrowRight size={18} /></button>
+              <button type="button" className="ord-cta q-cta" onClick={() => go(i + 1)}>{id === 'age' ? T.qToHeight[l] : id === 'height' ? T.qToWeight[l] : T.qToActivity[l]} <ArrowRight size={18} /></button>
             )
           )}
         </footer>
