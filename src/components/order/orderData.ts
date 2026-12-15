@@ -1,4 +1,5 @@
 import { Locale, Program } from '@/types';
+import { mealsFor } from '@/lib/rationOptions';
 
 export { CALORIE_LEVELS, enabledOptions } from '@/lib/rationOptions';
 
@@ -58,6 +59,9 @@ const perDay = (meals: number, kcal: number, days: number) => {
 /** Price in GEL of `days` days of a ration with `meals` meals and `kcal` calories a day. */
 export const rationPrice = (meals: number, kcal: number, days: number) => Math.round(perDay(meals, kcal, days) * days);
 
+/** Full price of one day, no long-order discount: what a received day costs when the ration is cancelled. */
+export const fullDayPrice = (calories: number) => rationPrice(mealsFor(undefined, calories), calories, 2) / 2;
+
 /** Profit over the loaded cost for a ration of `days` days, as a share of the cost (0.1 = +10%). */
 export const marginAt = (meals: number, kcal: number, days: number) => perDay(meals, kcal, days) / dayCost(meals) - 1;
 
@@ -77,6 +81,18 @@ export const CONTACT = {
   instagramHandle: '@fitnessfood.ge',
   address: { ka: 'ლეხ და მარია კაჩინსკების ქ. 5ბ', ru: 'ул. Леха и Марии Качинских, 5Б', en: '5B Lech and Maria Kaczynski St' } as Record<Locale, string>,
   mapHref: 'https://www.google.com/maps/search/?api=1&query=5b+Lech+and+Maria+Kaczynski+St+Batumi',
+};
+
+/** The company behind the site: shown in the footer and in the documents (/terms, /refund, /privacy). */
+export const COMPANY = {
+  name: { ka: 'შპს „თეატრო“', ru: 'ООО «Teatro»', en: 'LTD Teatro' } as Record<Locale, string>,
+  id: '445788416',
+  address: { ka: `ბათუმი, ${CONTACT.address.ka}`, ru: `Батуми, ${CONTACT.address.ru}`, en: `${CONTACT.address.en}, Batumi, Georgia` } as Record<Locale, string>,
+  email: 'contact@teatro.ge',
+  emails: ['contact@teatro.ge', 'manager@teatro.ge'],
+  phone: '+995 598 25 44 44',
+  phoneHref: 'tel:+995598254444',
+  site: 'https://teatro.ge',
 };
 
 // Payment methods (first stage): online card, bank transfer, cash at a partner fitness gym. Nothing else.
@@ -375,6 +391,33 @@ export const T = {
   swapSame: s('იგივე კალორია', 'столько же калорий', 'same calories'),
   swap: s('შეცვლა', 'Заменить', 'Swap'),
   swapped: s('შეცვლილია', 'заменено', 'swapped'),
+  legalDocs: s('დოკუმენტები', 'Документы', 'Documents'),
+  legalTerms: s('მოხმარების პირობები', 'Условия пользования', 'Terms of use'),
+  legalRefund: s('გაუქმება და თანხის დაბრუნება', 'Отмена и возврат денег', 'Cancellation and refunds'),
+  legalPrivacy: s('კონფიდენციალურობის პოლიტიკა', 'Политика конфиденциальности', 'Privacy policy'),
+  legalDate: s('ვერსიის თარიღი', 'Дата версии', 'Version date'),
+  companyDetails: s('კომპანიის რეკვიზიტები', 'Реквизиты компании', 'Company details'),
+  company: s('კომპანია', 'Компания', 'Company'),
+  companyId: s('საიდენტიფიკაციო კოდი', 'ИНН', 'Identification number'),
+  email: s('ელფოსტა', 'Почта', 'Email'),
+  phoneOrders: s('ტელეფონი შეკვეთებისთვის', 'Телефон для заказов', 'Phone for orders'),
+  phoneCompany: s('კომპანიის ტელეფონი', 'Телефон компании', 'Company phone'),
+  website: s('საიტი', 'Сайт', 'Website'),
+  // [terms], [refund] and [privacy] become links to the documents
+  agree: s(
+    'ვეთანხმები [terms] და [refund], ასევე ჩემი მონაცემების დამუშავებას [privacy] მიხედვით.',
+    'Принимаю [terms] и [refund], даю согласие на обработку моих данных по [privacy].',
+    'I accept the [terms] and the [refund], and agree to my data being processed under the [privacy].'
+  ),
+  agreeTerms: s('მოხმარების პირობებს', 'условия пользования', 'terms of use'),
+  agreeRefund: s('თანხის დაბრუნების წესებს', 'правила возврата денег', 'refund rules'),
+  agreePrivacy: s('კონფიდენციალურობის პოლიტიკის', 'политике конфиденциальности', 'privacy policy'),
+  agreeNeeded: s('შეკვეთისთვის მონიშნეთ, რომ ეთანხმებით პირობებს.', 'Чтобы заказать, отметьте, что принимаете условия.', 'To order, tick the box to accept the terms.'),
+  cancelPrice: s(
+    'თუ რაციონს ვადამდე გააუქმებთ, მიღებული დღეები ფასდაკლების გარეშე ჩაითვლება: დღე {n} GEL.',
+    'Если отмените рацион раньше срока, полученные дни посчитаем без скидки: {n} GEL за день.',
+    'If you cancel early, the days you received are charged without the discount: {n} GEL a day.'
+  ),
   photoCredits: s('ფოტოების წყაროები', 'Источники фото', 'Photo credits'),
   orderLead: s(
     'ოთხი ნაბიჯი: კალორიულობა, დაწყების თარიღი, მენიუ და მისამართი. გადახდა ბოლოს, როცა ყველაფერს გადაამოწმებთ.',

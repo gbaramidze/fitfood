@@ -18,7 +18,7 @@ import { useRationDishes, videoSrc } from '@/lib/rationDishesService';
 import { kitchenDbService } from '@/services/kitchenDbService';
 import { KitchenClient } from '@/types/kitchen';
 import {
-  CONTACT, DURATIONS, GYMS, SLOTS, TRANSFER, PayId, SlotId, T, LEAD_DAYS, addDays, batumiToday, dayKey, daysWord, dishesWord, fmtDate, mealsWord, rationPrice,
+  CONTACT, DURATIONS, GYMS, SLOTS, TRANSFER, PayId, SlotId, T, LEAD_DAYS, addDays, batumiToday, dayKey, daysWord, dishesWord, fmtDate, fullDayPrice, mealsWord, rationPrice,
 } from './orderData';
 import { TRAY_DECOR, TableDecor } from './TableDecor';
 import { SwapSheet } from './SwapSheet';
@@ -36,6 +36,12 @@ import './order.css';
 
 /** "Chicken fillet — 130 g" -> "Chicken fillet" (the database keeps weights inside the ingredient lines) */
 const plainIngredient = (x: string) => x.replace(/\s*[—–]\s*[\d.,]+\s*(გ|მლ|г|мл|g|ml)\.?\s*$/i, '').trim();
+
+const AGREE_LINKS = {
+  terms: { href: '/terms', text: T.agreeTerms },
+  refund: { href: '/refund', text: T.agreeRefund },
+  privacy: { href: '/privacy', text: T.agreePrivacy },
+} as const;
 
 const PAY_LABEL: Record<PayId, 'payOnline' | 'payTransfer' | 'payGym'> = { online: 'payOnline', transfer: 'payTransfer', gym: 'payGym' };
 const PAY_SUB: Record<PayId, 'payOnlineSub' | 'payTransferSub' | 'payGymSub'> = { online: 'payOnlineSub', transfer: 'payTransferSub', gym: 'payGymSub' };
@@ -88,6 +94,7 @@ export function OrderExperience() {
   const [pay, setPay] = useState<PayId>('online');
   const [testCard, setTestCard] = useState(false); // ?test=card: a 1 GEL card payment, no team message, no kitchen card
   const [gymId, setGymId] = useState(GYMS[0].id);
+  const [agreed, setAgreed] = useState(false); // the terms, refund rules and privacy policy
   const [tried, setTried] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
@@ -408,6 +415,13 @@ export function OrderExperience() {
     document.getElementById('builder')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
+  /** Focus a field and scroll to it, after the error message is on the page: its appearance would stop the scroll. */
+  const reveal = (id: string) => setTimeout(() => {
+    const el = document.getElementById(id);
+    el?.focus({ preventScroll: true });
+    el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, 60);
+
   const submit = async () => {
     setTried(true);
     setError('');
@@ -415,9 +429,12 @@ export function OrderExperience() {
       setError(name.trim().length < 2 || !phone.trim() ? T.fillRequired[l] : !phoneOk ? T.badPhone[l] : !coords ? T.pickOnMap[l] : !zone ? T.outOfZone[l] : T.fillRequired[l]);
       // show the first thing that is missing
       const bad = name.trim().length < 2 ? 'o-name' : !phoneOk ? 'o-phone' : !zone ? 'o-map' : 'o-addr';
-      const el = document.getElementById(bad);
-      el?.focus({ preventScroll: true });
-      el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      reveal(bad);
+      return;
+    }
+    if (!agreed) {
+      setError(T.agreeNeeded[l]);
+      reveal('o-agree');
       return;
     }
     setSending(true);
@@ -910,6 +927,20 @@ export function OrderExperience() {
                       </div>
                     </>
                   )}
+                </div>
+                <div className={`ord-agree full ${tried && !agreed ? 'bad' : ''}`}>
+                  <input id="o-agree" type="checkbox" checked={agreed} aria-invalid={tried && !agreed} onChange={e => { setAgreed(e.target.checked); if (e.target.checked) setError(''); }} />
+                  <div>
+                    <label htmlFor="o-agree">
+                      {/* the documents open in a new tab, so the filled-in form is not lost */}
+                      {T.agree[l].split(/\[(\w+)\]/).map((part, i) => {
+                        if (i % 2 === 0) return part;
+                        const link = AGREE_LINKS[part as keyof typeof AGREE_LINKS];
+                        return <a key={part} href={link.href} target="_blank" rel="noopener">{link.text[l]}</a>;
+                      })}
+                    </label>
+                    {duration > 2 && <p>{T.cancelPrice[l].replace('{n}', String(fullDayPrice(calories)))}</p>}
+                  </div>
                 </div>
               </div>
             )}

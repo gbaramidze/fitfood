@@ -896,5 +896,48 @@
 .cr-list b { font-size: 16px; color: var(--o-text); }
 .cr-list a { color: var(--o-laurel, #183a2c); text-decoration: underline; text-underline-offset: 3px; }
 .cr-note { margin: 20px 0 0; font-size: 14px; color: var(--o-sub); }
-.st-contacts-links .st-credits { font-size: 13px; opacity: .65; }
-.st-contacts-links .st-credits:hover { opacity: 1; }
+/* ── footer: the documents and the company ── */
+.st-contacts-in:has(+ .st-legal) { padding-bottom: 40px; }
+.st-legal { max-width: var(--o-w); margin: 0 auto; padding: 0 var(--o-pad) 40px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 48px; font-size: 14px; line-height: 1.5; color: var(--o-laurel-sub); }
+.st-legal::before { content: ''; flex-basis: 100%; height: 1px; margin-bottom: 12px; background: rgba(233, 239, 230, .18); }
+.st-legal p { margin: 0; }
+.st-legal nav { display: flex; flex-wrap: wrap; gap: 0 28px; }
+.st-contacts .st-legal a { font-size: 14px; font-weight: 400; }
+
+/* ── /terms, /refund, /privacy ── */
+.pg-band-in.lg-band { grid-template-columns: minmax(0, 1fr); }
+.ord-root .lg-band h1 { font-size: clamp(28px, 7.6vw, 68px); line-height: 1.05; } /* the longest Georgian word fits a phone */
+.lg-in { max-width: var(--o-w); margin: 0 auto; padding: clamp(28px, 4vw, 56px) var(--o-pad) clamp(56px, 7vw, 96px); display: grid; grid-template-columns: 260px minmax(0, 68ch); align-items: start; gap: 32px clamp(32px, 6vw, 96px); }
+.lg-nav { position: sticky; top: 96px; display: grid; gap: 4px; }
+.lg-nav a { display: flex; align-items: center; min-height: 44px; padding: 8px 16px; border-radius: 14px; font-size: 16px; line-height: 1.3; color: var(--o-text); }
+.lg-nav a:hover { background: var(--t-hover, var(--o-brand-soft)); }
+.lg-nav a[aria-current] { background: var(--o-brand); color: #fff; }
+.lg-text { font-size: 17px; line-height: 1.6; color: var(--o-text); }
+.lg-text section + section { margin-top: 36px; }
+.ord-root .lg-text h2 { margin: 0 0 10px; font-size: 24px; line-height: 1.25; font-weight: 700; text-wrap: balance; }
+.lg-text p { margin: 0; text-wrap: pretty; }
+.lg-text p + p, .lg-text ul + p, .lg-text p + ul { margin-top: 12px; }
+.lg-text ul { margin: 0; padding-left: 22px; list-style: disc; display: grid; gap: 8px; }
+.lg-text li::marker { color: var(--o-brand); }
+.lg-text a { color: var(--o-brand); text-decoration: underline; text-underline-offset: 3px; }
+.lg-company { margin: 0; border-top: 1px solid var(--o-line-strong); }
+.lg-company > div { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 4px 20px; padding: 12px 0; border-bottom: 1px solid var(--o-line-strong); }
+.lg-company dt { color: var(--o-sub); }
+.lg-company dd { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.lg-text .lg-date { margin-top: 20px; font-size: 15px; color: var(--o-sub); }
+@media (max-width: 900px) {
+  .lg-in { grid-template-columns: minmax(0, 1fr); }
+  .lg-nav { position: static; }
+}
+@media (max-width: 640px) {
+  .lg-company > div { grid-template-columns: 1fr; }
+  .st-legal nav { flex-direction: column; }
+}
+
+/* ── the consent above the order button ── */
+.ord-agree { display: flex; align-items: flex-start; gap: 14px; margin-top: 10px; padding: 16px 18px; border-radius: 16px; background: #fff; }
+.ord-agree.bad { box-shadow: inset 0 0 0 2px var(--o-red); }
+.ord-agree input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: var(--o-brand); cursor: pointer; }
+.ord-agree label { font-size: 16px; line-height: 1.5; cursor: pointer; }
+.ord-agree a { color: var(--o-brand); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.ord-agree p { margin: 6px 0 0; font-size: 15px; line-height: 1.45; color: var(--o-sub); }

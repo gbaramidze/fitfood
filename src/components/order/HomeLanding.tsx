@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Calculator, MapPin, Pause, Phone, Play } from 'lucide-react';
+import { Calculator, Mail, MapPin, Pause, Phone, Play } from 'lucide-react';
 import { Dish, Locale, MealType } from '@/types';
 import { batumiZones } from '@/data/batumiZones';
 import { HERO_DECOR, TableDecor } from './TableDecor';
@@ -12,7 +12,7 @@ import { DayTable, useExampleDay } from './DayTable';
 import { KitchenFilm } from './KitchenFilm';
 import { DishCard } from './DishCard';
 import { LevelList } from './RationChoice';
-import { CONTACT, GYMS, SLOTS, T, rationPrice } from './orderData';
+import { COMPANY, CONTACT, GYMS, SLOTS, T, rationPrice } from './orderData';
 import './site.css';
 
 const InstagramIcon = ({ size = 24 }: { size?: number }) => (
@@ -21,7 +21,7 @@ const InstagramIcon = ({ size = 24 }: { size?: number }) => (
   </svg>
 );
 
-/** Address, phone and social links: the bottom of the home page and of the order page. */
+/** Address, phone, social links, documents and company details: the bottom of the home page and of the order page. */
 export function SiteContacts({ locale: l }: { locale: Locale }) {
   return (
     <footer className="st-contacts" id="contacts" aria-label={T.navContacts[l]}>
@@ -34,8 +34,17 @@ export function SiteContacts({ locale: l }: { locale: Locale }) {
         <div className="st-contacts-links">
           <a href={CONTACT.mapHref} target="_blank" rel="noopener noreferrer"><MapPin size={19} />{CONTACT.address[l]}</a>
           <a href={CONTACT.instagram} target="_blank" rel="noopener noreferrer"><InstagramIcon size={19} />{CONTACT.instagramHandle}</a>
-          <Link href="/credits" className="st-credits">{T.photoCredits[l]}</Link>
+          <a href={`mailto:${COMPANY.email}`}><Mail size={19} />{COMPANY.email}</a>
         </div>
+      </div>
+      <div className="st-legal">
+        <p>{COMPANY.name[l]}, {T.companyId[l]} {COMPANY.id}<br />{COMPANY.address[l]}</p>
+        <nav aria-label={T.legalDocs[l]}>
+          <Link href="/terms">{T.legalTerms[l]}</Link>
+          <Link href="/refund">{T.legalRefund[l]}</Link>
+          <Link href="/privacy">{T.legalPrivacy[l]}</Link>
+          <Link href="/credits">{T.photoCredits[l]}</Link>
+        </nav>
       </div>
     </footer>
   );
