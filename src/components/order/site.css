@@ -33,7 +33,7 @@
 .st-logo { flex: none; display: flex; align-items: center; gap: 10px; min-height: 44px; margin-right: 10px; }
 /* crest and name side by side, as printed on the lid */
 .st-logo b { font-size: 14px; line-height: 1.05; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--o-laurel); font-stretch: 85%; }
-.st-logo span, .st-crest { display: block; width: 36px; height: 44px; background: var(--o-laurel); -webkit-mask: url('/images/logo-white.png') center / contain no-repeat; mask: url('/images/logo-white.png') center / contain no-repeat; }
+.st-logo span, .st-crest { display: block; width: 120px; height: 74px; background: var(--o-laurel); -webkit-mask: url('/images/new-logo.png') center / contain no-repeat; mask: url('/images/new-logo.png') center / contain no-repeat; }
 .st-nav { display: flex; align-items: center; gap: 2px; }
 .st-nav a { display: flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 999px; font-size: 15px; font-weight: 500; color: var(--o-text); white-space: nowrap; transition: background .15s, color .15s; }
 .st-nav a:hover { background: var(--t-hover); }

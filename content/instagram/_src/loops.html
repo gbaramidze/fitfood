@@ -1,0 +1,81 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wdth,wght@62.5..100,400..900&family=Noto+Sans+Georgian:wdth,wght@62.5..100,400..900&display=block" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--laurel:#183a2c;--ink:#142019;--sub:#4c5d52;--bg:#e4ebe1;--pepper:#f3b52a;--paper:#fbfcf8;--sage:#e9efe6}
+html,body{width:1080px;height:1920px;overflow:hidden}
+body{font-family:'Noto Sans','Noto Sans Georgian',sans-serif;color:var(--ink);background:var(--bg);position:relative}
+body.clear{background:transparent} body.dark{background:var(--laurel)}
+.a{position:absolute}
+.num,h1,h2{font-stretch:78%;font-weight:800;letter-spacing:-.01em;line-height:1.06;text-wrap:balance}
+h1{font-size:84px;color:var(--laurel)} h2{font-size:58px;color:var(--sub);font-weight:700;margin-top:14px}
+.dark h1,.clear h1{color:#fff}.dark h2,.clear h2{color:var(--pepper)}.clear h2{font-size:50px;line-height:1.2}.clear h1{text-shadow:0 2px 18px rgba(12,30,22,.5)}
+.head{left:80px;right:80px;top:290px;z-index:5}
+.tray{filter:drop-shadow(0 26px 22px rgba(30,48,36,.32)) drop-shadow(0 5px 6px rgba(30,48,36,.22))}
+.dark .tray{filter:drop-shadow(0 30px 30px rgba(0,0,0,.5))}
+.chip{display:inline-block;border-radius:999px;padding:12px 30px;font-size:44px;font-weight:800;font-stretch:85%;white-space:nowrap;background:var(--pepper);color:var(--ink)}
+.chip.g{background:var(--laurel);color:#fff}
+.site{left:80px;top:1430px;font-size:38px;font-weight:700;color:var(--laurel);display:flex;align-items:center;gap:18px;z-index:6}
+.dark .site,.clear .site{color:#fff}
+.crest{width:56px;height:70px;background:currentColor;-webkit-mask:url('../../../public/images/logo-white.png') center/contain no-repeat;mask:url('../../../public/images/logo-white.png') center/contain no-repeat}
+.ka{font-size:46px;font-weight:700;color:var(--laurel);line-height:1.2}.ru{font-size:38px;font-weight:500;color:var(--sub);margin-top:8px;line-height:1.25}
+</style></head><body><div id="r"></div><script>
+const I='../../../public/images/', R=document.getElementById('r'), TAU=Math.PI*2;
+const q=new URLSearchParams(location.search), scene=q.get('scene');
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+const io=x=>{x=clamp(x);return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2}, out=x=>1-Math.pow(1-clamp(x),3), back=x=>{x=clamp(x);const c=1.4;return 1+(c+1)*Math.pow(x-1,3)+c*Math.pow(x-1,2)};
+const img=(k,w,cls='tray')=>`<img class="${cls}" src="${I}dishes/${k}.webp" style="width:${w}px;display:block">`;
+const site='<div class="a site"><span class="crest"></span>fitnessfood.ge</div>';
+const head=(ka,ru)=>`<div class="a head"><h1>${ka}</h1><h2>${ru}</h2></div>`;
+const deco=(n,st)=>`<img class="a" data-sway src="${I}decor/${n}.webp" style="${st}">`;
+const edge=deco('rosemary','right:-100px;top:-150px;width:230px;rotate:24deg')+deco('lemon','right:-90px;top:1560px;width:270px')+deco('spinach','left:-80px;top:1620px;width:280px');
+// every periodic motion uses whole turns per loop, so frame N equals frame 0
+const sway=t=>document.querySelectorAll('[data-sway]').forEach((e,i)=>e.style.transform=`rotate(${Math.sin(TAU*t+i*2)*3}deg) translateY(${Math.cos(TAU*t+i)*6}px)`);
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const S={
+ belt(){ // two belts of trays, running in opposite directions for ever
+  const A=['bowl-trout','chicken-quesadilla','bowl-bbq-chicken','salad-olivier','omelet-tomato'],B=['poke-chicken-teriyaki','turkey-hedgehogs','chicken-salad','bowl-shrimp','cheesecake'],H=400;
+  const col=(l,x,c)=>`<div class="a ${c}" style="left:${x}px;top:0">${[...l,...l].map((k,i)=>`<div class="a" style="top:${i*H}px;width:470px;height:${H}px;display:grid;place-items:center"><div style="rotate:${[-4,3,-2,4,-3][i%5]}deg">${img(k,['bowl','omel','turk'].includes(k.slice(0,4))?400:460)}</div></div>`).join('')}</div>`;
+  R.innerHTML=`<div class="a" style="inset:0;background:linear-gradient(180deg,#e4ebe1 0%,#f1f5ee 50%,#e4ebe1 100%)"></div>${col(A,50,'ca')}${col(B,560,'cb')}<div class="a" style="left:0;right:0;top:0;height:810px;z-index:3;background:linear-gradient(180deg,#183a2c 80%,rgba(24,58,44,0))"></div><div class="dark">${head('63 კერძი, დათვლილი კალორიებით','63 блюда с посчитанными калориями')}</div><div class="a" style="left:0;right:0;top:1340px;height:580px;z-index:3;background:linear-gradient(0deg,#183a2c 74%,rgba(24,58,44,0))"></div><div class="dark">${site.replace('1430','1480')}</div>`;
+  $('.site').style.top='1500px';
+  return t=>{$('.ca').style.transform=`translateY(${-t*5*H+0}px)`;$('.cb').style.transform=`translateY(${(t-1)*5*H}px)`}},
+ levels(){ // seven levels: the number, the price and the count of trays change together
+  const L=[[1000,3,42],[1250,4,49],[1500,5,53],[1800,5,56],[2200,6,61],[2500,6,63],[3000,7,77]],D=['omelet-tomato','bowl-bbq-chicken','fish-veg-crust-buckwheat','bowl-shrimp','turkey-hedgehogs','chicken-cutlets-puree','bowl-trout'];
+  R.innerHTML=edge+head('აირჩიე შენი კალორია','Выберите свои калории')+`<div class="a num" id="k" style="left:80px;top:590px;font-size:270px;line-height:.9;color:var(--laurel)"></div><div class="a" style="left:88px;top:840px;font-size:44px;font-weight:600;color:var(--sub)">კკალ დღეში / ккал в день</div>
+  <div class="a" id="p" style="right:70px;top:590px;width:290px;height:290px;border-radius:50%;background:var(--pepper);display:grid;place-content:center;text-align:center"><div class="num" id="g" style="font-size:130px;line-height:.95"></div><div class="num" style="font-size:44px">GEL / დღე</div></div>
+  ${D.map((k,i)=>{const r=i<4?0:1,c=r?i-4:i;return `<div class="a d" style="left:${(r?185:65)+c*242}px;top:${950+r*215}px">${img(k,225)}</div>`}).join('')}<div class="a" style="right:80px;top:1440px;text-align:right;font-size:30px;font-weight:500;line-height:1.35;color:var(--sub)">30-დღიან შეკვეთაზე<br>при заказе на 30 дней</div>`+site;
+  return t=>{const x=t*7,i=Math.floor(x)%7,f=x-Math.floor(x),a=L[i],b=L[(i+1)%7],e=io((f-.72)/.28),m=(j)=>a[j]+(b[j]-a[j])*e;
+   $('#k').textContent=Math.round(m(0)/10)*10;$('#g').textContent=Math.round(m(2));$('#p').style.transform=`scale(${1+.06*Math.sin(Math.PI*clamp((f-.72)/.28))})`;
+   $$('.d').forEach((d,n)=>{const on=n<a[1]?1:0,nx=n<b[1]?1:0,v=on+(nx-on)*(nx>on?back((f-.72-(n%4)*.02)/.22):io((f-.72)/.2));d.style.opacity=clamp(v*1.5);d.style.transform=`scale(${.4+.6*v}) rotate(${(n%2?3:-3)+(1-v)*14}deg)`})}},
+ swap(){ // one slot, four dishes pushed through it
+  const D=[['fish-veg-crust-buckwheat','თევზი წიწიბურით','Рыба с гречкой',421,34],['baked-chicken-tomato-cream','ქათამი ტომატ-ნაღების სოუსში','Курица в томатно-сливочном соусе',439,38],['lazy-tolma-turkey','ზარმაცი თოლმა ინდაურით','Ленивая толма с индейкой',410,31],['beef-mushroom-stroganoff','საქონლის ხორცი სოკოთი','Говядина с грибами',409,31]];
+  R.innerHTML=edge+head('არ გიყვარს? შეცვალე','Не любите? Замените')+`<div class="a" style="left:130px;top:590px;width:820px;height:640px;border-radius:60px;background:#f4f7f1;border:5px dashed rgba(24,58,44,.22)"></div>`+D.map(d=>`<div class="a s" style="left:215px;top:590px;width:650px;height:640px;display:grid;place-items:center">${img(d[0],650)}</div>`).join('')+D.map(d=>`<div class="a n" style="left:80px;right:80px;top:1250px;text-align:center"><div class="ka">${d[1]}</div><div class="ru">${d[2]}</div></div>`).join('')+`<div class="a" style="left:80px;right:80px;top:1400px;text-align:center"><span class="chip" id="c"></span></div>`+site;
+  $('.site').style.cssText+='left:50%;transform:translateX(-50%);top:1510px';
+  return t=>{const x=t*4,i=Math.floor(x)%4,f=x-Math.floor(x),e=io((f-.66)/.34);
+   $$('.s').forEach((s,n)=>{const p=n===i?e:n===(i+1)%4?e-1:9;s.style.visibility=p>5?'hidden':'visible';s.style.transform=`translateX(${p*1000}px) rotate(${p*16}deg) scale(${1-.12*Math.abs(p)})`});
+   $$('.n').forEach((s,n)=>{const o=n===i?1-clamp(e*2.4):n===(i+1)%4?clamp(e*2.4-1.4):0;s.style.opacity=o});
+   const a=D[i],b=D[(i+1)%4];$('#c').textContent=`${Math.round(a[3]+(b[3]-a[3])*e)} კკალ · ${Math.round(a[4]+(b[4]-a[4])*e)} გ ცილა / белка`}},
+ day(){ // five meals go round the ring of the day
+  const D=[['chicken-cutlets-puree','საუზმე','Завтрак',392],['salad-olivier','წახემსება','Перекус',235],['baked-chicken-tomato-cream','სადილი','Обед',439],['chicken-salad','წახემსება','Перекус',250],['chicken-broccoli-buckwheat','ვახშამი','Ужин',414]],C=2*Math.PI*330;
+  document.body.className='dark';
+  R.innerHTML=head('ერთი დღე 1800 კკალ-ზე','Один день на 1800 ккал')+`<svg class="a" viewBox="-400 -400 800 800" style="left:140px;top:535px;width:800px">${D.map((d,i)=>`<circle class="bg" r="330" fill="none" stroke="rgba(233,239,230,.16)" stroke-width="34" stroke-linecap="round" stroke-dasharray="${C/5-70} ${C}" transform="rotate(${-90+i*72+6})"/><circle class="fg" r="330" fill="none" stroke="#f3b52a" stroke-width="34" stroke-linecap="round" transform="rotate(${-90+i*72+6})"/>`).join('')}</svg>`
+  +D.map(d=>`<div class="a m" style="left:290px;top:635px;width:500px;height:600px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px">${img(d[0],440)}<div style="text-align:center;font-size:46px;font-weight:700;color:#fff;line-height:1.2">${d[1]}<div style="font-size:38px;font-weight:500;color:#a9bdb0">${d[2]}, ${d[3]} ккал</div></div></div>`).join('')+site+`<div class="a" style="right:80px;top:1425px;text-align:right;color:#fff;font-size:38px;font-weight:700">155 გ ცილა / белка</div>`;
+  return t=>{const x=t*5,i=Math.floor(x)%5,f=x-Math.floor(x),L=C/5-70;
+   $$('.fg').forEach((c,n)=>{let v=n<i?1:n===i?io(f/.8):0;const o=i===4&&f>.8?1-clamp((f-.8)/.2):1;c.style.strokeDasharray=`${Math.max(.01,L*v)} ${C}`;c.style.opacity=(v>0?1:0)*o});
+   $$('.m').forEach((m,n)=>{const p=n===i?io((f-.82)/.18)*.5:n===(i+1)%5?io((f-.82)/.18)*.5-.5:9;m.style.visibility=p>5?'hidden':'visible';m.style.opacity=p>5?0:clamp(1-Math.abs(p)*2.2);m.style.transform=`scale(${p>5?1:1-Math.abs(p)*.5}) rotate(${p>5?0:p*20}deg)`})}},
+ clock(){ // the hand runs the delivery hours; the arc fills, then empties from its tail
+  const ang=h=>(h%12)/12*360-90, A0=ang(8),SP=90,r=300,pt=a=>[Math.cos(a*Math.PI/180)*r,Math.sin(a*Math.PI/180)*r];
+  R.innerHTML=edge+head('მოგიტანთ 20:00–23:00','Привезём 20:00–23:00')+`<svg class="a" viewBox="-420 -420 840 840" style="left:130px;top:545px;width:820px"><circle r="390" fill="#fbfcf8"/><circle r="390" fill="none" stroke="#183a2c" stroke-width="14"/>${Array.from({length:12},(_,i)=>{const a=i*30-90,c=Math.cos(a*Math.PI/180),s=Math.sin(a*Math.PI/180),n=i===0?24:i+12,hot=n>=20&&n<=23;return `<text x="${c*325}" y="${s*325+20}" text-anchor="middle" font-size="${hot?64:44}" font-weight="${hot?800:600}" fill="${hot?'#183a2c':'#9fb0a5'}">${n}</text>`}).join('')}<path id="arc" fill="none" stroke="#f3b52a" stroke-width="60" stroke-linecap="round"/><g id="hand"><rect x="-9" y="-262" width="18" height="280" rx="9" fill="#183a2c"/></g><circle r="24" fill="#183a2c"/><circle r="9" fill="#f3b52a"/></svg><div class="a" id="bag" style="left:540px;top:990px">${img('bowl-bbq-chicken',440)}</div>`
+  +`<div class="a" style="left:80px;top:1375px;font-size:36px;font-weight:700;color:var(--laurel);line-height:1.3">ცენტრი და ახალი ბათუმი უფასოდ<div style="font-weight:500;color:var(--sub);font-size:33px">Центр и Новый Батуми бесплатно</div></div>`+site; $('.site').style.top='1500px';
+  return t=>{const u=io(t/.5),v=io((t-.55)/.4),rr=238,a=A0+SP*v,b=A0+SP*u,P=(g)=>[Math.cos(g*Math.PI/180)*rr,Math.sin(g*Math.PI/180)*rr],[x1,y1]=P(a),[x2,y2]=P(Math.max(b,a+.01));
+   $('#arc').setAttribute('d',`M${x1} ${y1}A${rr} ${rr} 0 0 1 ${x2} ${y2}`);$('#arc').style.opacity=clamp((b-a)/6);
+   $('#hand').setAttribute('transform',`rotate(${A0+90+SP*(u-v)})`);$('#bag').style.transform=`translateY(${Math.sin(TAU*t)*-12}px) rotate(${6+Math.sin(TAU*t*2)*1.5}deg)`}},
+};
+// captions laid over kitchen footage
+const O={cook:['ყოველდღე ვამზადებთ ბათუმში','Готовим каждый день в Батуми',''],mexican:['Mexican Beef Balance','საქონლის ხორცი, ყველი, ბოსტნეული<br>Говядина, сыр, овощи','550 კკალ · 50 გ ცილა / белка'],italian:['Italian Balance','სპაგეტი ხორცის სოუსით<br>Спагетти с мясным соусом','530 კკალ · 39 გ ცილა / белка']};
+let seek;
+if(O[scene]){document.body.className='clear';const [a,b,c]=O[scene];R.innerHTML=`<div class="a" style="inset:0;background:linear-gradient(180deg,rgba(12,30,22,.15),rgba(12,30,22,0) 30%,rgba(12,30,22,0) 46%,rgba(12,30,22,.66) 64%,rgba(12,30,22,.9) 80%,rgba(12,30,22,.95))"></div><div class="a" style="left:80px;right:80px;bottom:520px"><h1>${a}</h1><h2>${b}</h2>${c?`<div style="margin-top:28px"><span class="chip">${c}</span></div>`:''}</div>${site}`;seek=()=>{}}
+else seek=S[scene]();
+window.seek=t=>{seek(t);sway(t)};window.seek(0);
+window.ready=Promise.all([document.fonts.ready,...[...document.images].map(i=>i.decode().catch(()=>0))]).then(()=>document.fonts.load('800 92px "Noto Sans Georgian"','აბგ')).then(()=>true);
+</script></body></html>

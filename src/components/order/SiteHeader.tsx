@@ -62,7 +62,7 @@ export function SiteHeader({ active, onNav }: Props) {
   return (
     <header className="st-header" ref={root}>
       <div className="st-header-in">
-        <Link href="/" className="st-logo" aria-label="FitFood" onClick={follow('home')}><span aria-hidden /><b aria-hidden>Fitness<br />Food</b></Link>
+        <Link href="/" className="st-logo" aria-label="FitFood" onClick={follow('home')}><span aria-hidden /></Link>
         <nav id="st-nav" className={`st-nav${menuOpen ? ' open' : ''}`}>
           {ITEMS.map(i => (
             <Link key={i.id} href={HREF[i.id]} aria-current={active === i.id ? 'page' : undefined} onClick={follow(i.id)}>{i.label[l]}</Link>
