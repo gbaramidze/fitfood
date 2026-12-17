@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Calculator, Mail, MapPin, Pause, Phone, Play } from 'lucide-react';
+import { Calculator, Mail, MapPin, Phone, ZoomIn } from 'lucide-react';
 import { Dish, Locale, MealType } from '@/types';
 import { batumiZones } from '@/data/batumiZones';
 import { HERO_DECOR, TableDecor } from './TableDecor';
@@ -12,8 +12,10 @@ import { DayTable, useExampleDay } from './DayTable';
 import { KitchenFilm } from './KitchenFilm';
 import { DishCard } from './DishCard';
 import { LevelList } from './RationChoice';
+import { Stories } from './Stories';
 import { COMPANY, CONTACT, GYMS, SLOTS, T, rationPrice } from './orderData';
 import './site.css';
+import { lp } from '@/lib/i18n';
 
 const InstagramIcon = ({ size = 24 }: { size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -40,10 +42,10 @@ export function SiteContacts({ locale: l }: { locale: Locale }) {
       <div className="st-legal">
         <p>{COMPANY.name[l]}, {T.companyId[l]} {COMPANY.id}<br />{COMPANY.address[l]}</p>
         <nav aria-label={T.legalDocs[l]}>
-          <Link href="/terms">{T.legalTerms[l]}</Link>
-          <Link href="/refund">{T.legalRefund[l]}</Link>
-          <Link href="/privacy">{T.legalPrivacy[l]}</Link>
-          <Link href="/credits">{T.photoCredits[l]}</Link>
+          <Link href={lp(l, '/terms')}>{T.legalTerms[l]}</Link>
+          <Link href={lp(l, '/refund')}>{T.legalRefund[l]}</Link>
+          <Link href={lp(l, '/privacy')}>{T.legalPrivacy[l]}</Link>
+          <Link href={lp(l, '/credits')}>{T.photoCredits[l]}</Link>
         </nav>
       </div>
     </footer>
@@ -57,56 +59,14 @@ const MEAL_SORT: MealType[] = ['breakfast', 'lunch', 'dinner', 'snack', 'dessert
 
 /** The hero: real trays from the studio shoot, laid on the table. Position and turn in % of the stage. */
 const SPREAD: { key: string; x: number; y: number; w: number; r: number }[] = [
-  { key: 'bowl-trout', x: 4, y: 2, w: 40, r: -7 },
-  { key: 'poke-chicken-teriyaki', x: 47, y: 0, w: 50, r: 4 },
-  { key: 'chicken-quesadilla', x: 0, y: 43, w: 47, r: 3 },
-  { key: 'crab-roll', x: 50, y: 35, w: 46, r: -3 },
-  { key: 'bowl-shrimp', x: 22, y: 66, w: 36, r: 8 },
-  { key: 'meatballs-puree', x: 59, y: 69, w: 41, r: -5 },
+  // one board, two columns, even gaps: like trays laid out on a kitchen table for the shoot
+  { key: 'bowl-trout', x: 10.5, y: 4.5, w: 31, r: 0 },
+  { key: 'poke-chicken-teriyaki', x: 54, y: 5.2, w: 40, r: 0 },
+  { key: 'chicken-quesadilla', x: 6, y: 36, w: 40, r: 0 },
+  { key: 'crab-roll', x: 54, y: 36, w: 40, r: 0 },
+  { key: 'bowl-shrimp', x: 10.5, y: 66.4, w: 31, r: 0 },
+  { key: 'meatballs-puree', x: 54, y: 67, w: 40, r: 0 },
 ];
-
-/** Four dishes from the menu, filmed from chopping to packing. Each plays only while on screen. */
-const REELS = [
-  { file: 'Italian Balance', poster: 0 },
-  { file: 'Tuna Energy', poster: 1 },
-  { file: 'hake royale', poster: 2 },
-  { file: 'mexican balance', poster: 3 },
-];
-
-function Reel({ file, poster, locale: l }: { file: string; poster: number; locale: Locale }) {
-  const video = useRef<HTMLVideoElement>(null);
-  const stopped = useRef(false);
-  const [playing, setPlaying] = useState(false);
-  useEffect(() => {
-    const el = video.current;
-    if (!el) return;
-    stopped.current = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const io = new IntersectionObserver(([e]) => {
-      if (!e.isIntersecting) el.pause();
-      else if (!stopped.current) el.play().catch(() => undefined);
-    }, { threshold: 0.6 });
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
-  const toggle = () => {
-    const el = video.current;
-    if (!el) return;
-    stopped.current = !el.paused;
-    if (el.paused) el.play().catch(() => undefined);
-    else el.pause();
-  };
-  return (
-    <figure className="st-reel">
-      <video
-        ref={video} src={`/video/${encodeURIComponent(`${file} 9x16.mp4`)}`} poster={`/images/home/reel-${poster}.webp`}
-        muted loop playsInline preload="none" aria-hidden onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
-      />
-      <button type="button" onClick={toggle} aria-label={(playing ? T.homePause : T.homePlay)[l]}>
-        {playing ? <Pause size={18} /> : <Play size={18} />}
-      </button>
-    </figure>
-  );
-}
 
 interface Props {
   locale: Locale;
@@ -168,12 +128,13 @@ export function HomeLanding({ locale: l, dishes, status, levels, date, calories,
       {/* ── the table: the food itself first ── */}
       <section className="hx" aria-labelledby="hx-title">
         <div className="hx-in">
+          <Stories locale={l} onOrder={toDay} />
           <div className="hx-text">
             <h1 id="hx-title">{T.homeTitle[l]}</h1>
             <p>{T.homeHeroSub[l]}</p>
             <div className="hx-acts">
               <button type="button" className="st-btn" onClick={toDay}>{T.homePickRation[l]}</button>
-              <button type="button" className="st-btn ghost" onClick={onCalculate}><Calculator size={19} />{T.homeCalc[l]}</button>
+              <button type="button" className="st-btn ghost" onClick={onCalculate}><Calculator size={19} />{T.homeCalcShort[l]}</button>
             </div>
           </div>
           <div className="hx-spread" aria-hidden>
@@ -189,7 +150,7 @@ export function HomeLanding({ locale: l, dishes, status, levels, date, calories,
                   style={{
                     left: `${t.x}%`, top: `${t.y}%`, width: `${t.w}%`, '--r': `${t.r}deg`,
                     // each tray rocks on its own axis at its own pace, so they never move in step
-                    '--sw': `${i % 2 ? -1.8 : 1.6}deg`, '--fy': `${-4 - (i % 3) * 1.5}px`, '--t': `${7.5 + ((i * 1.9) % 4.5)}s`,
+                    '--sw': `${i % 2 ? -.5 : .5}deg`, '--fy': `${-2 - (i % 3)}px`, '--t': `${7.5 + ((i * 1.9) % 4.5)}s`,
                     animationDelay: `${120 + i * 90}ms, ${-i * 2.3}s`,
                   } as React.CSSProperties}
                 />
@@ -212,33 +173,32 @@ export function HomeLanding({ locale: l, dishes, status, levels, date, calories,
         </div>
 
         <div className="st-shelf">
-          <DayTable locale={l} day={day} meals={meals} loading={status === 'loading'} />
+          {day.length > 0 && !tooLow && (
+            <p className="st-shelf-sum" aria-live="polite">{fill(T.homeMacros[l], { p: Math.round(sum.p), f: Math.round(sum.f), c: Math.round(sum.c) })}</p>
+          )}
+          <DayTable locale={l} day={day} meals={meals} loading={status === 'loading'} onOpen={setOpen} />
         </div>
 
         <div className="st-side">
-          <LevelList locale={l} levels={levels} value={calories} onPick={onCalories} best={saved?.best} focus={justOpened} />
+          <LevelList locale={l} levels={levels} value={calories} onPick={onCalories} best={saved?.best} focus={justOpened} onCalculate={onCalculate} />
           <div className="st-buy">
             {level && !tooLow && (
               <p className="st-buy-price"><b>{perDay(level)} GEL</b><span>{T.dayPerDay[l]}</span></p>
             )}
-            <p role="status">
-              {tooLow && saved
-                ? fill(T.homeTooLow[l], { cal: calories, who: saved.who })
-                : day.length > 0 && fill(T.homeMacros[l], { p: Math.round(sum.p), f: Math.round(sum.f), c: Math.round(sum.c) })}
-            </p>
+            <p role="status" className="st-buy-warn">{tooLow && saved ? fill(T.homeTooLow[l], { cal: calories, who: saved.who }) : ''}</p>
             {tooLow
               ? <button type="button" className="st-btn" onClick={onRestart}>{T.homeRecalc[l]}</button>
               : <button type="button" className="st-btn" onClick={() => onOrder(1)}>{fill(T.homeOrderKcal[l], { n: calories })}</button>}
-            {saved ? (
-              <p className="st-help">
-                <span>{fill(T.homeSaved[l], { who: saved.who })}</span>
-                <button type="button" className="st-text-btn" onClick={onCalculate}>{T.quizEdit[l]}</button>
-                <button type="button" className="st-text-btn" onClick={onReset}>{T.quizReset[l]}</button>
-              </p>
-            ) : (
-              <p className="st-help"><span>{T.homeDontKnow[l]}</span><button type="button" className="st-text-btn" onClick={onCalculate}>{T.homeCalc[l]}</button></p>
-            )}
           </div>
+          {saved ? (
+            <p className="st-help">
+              <span>{fill(T.homeSaved[l], { who: saved.who })}</span>
+              <button type="button" className="st-text-btn" onClick={onCalculate}>{T.quizEdit[l]}</button>
+              <button type="button" className="st-text-btn" onClick={onReset}>{T.quizReset[l]}</button>
+            </p>
+          ) : (
+            <p className="st-help"><span>{T.homeDontKnow[l]}</span><button type="button" className="st-text-btn" onClick={onCalculate}>{T.homeCalc[l]}</button></p>
+          )}
         </div>
       </section>
 
@@ -271,6 +231,7 @@ export function HomeLanding({ locale: l, dishes, status, levels, date, calories,
                       <div className="st-dish-img">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img src={p.src} alt="" width={p.width} height={p.height} loading="lazy" decoding="async" />
+                        <span className="st-zoom" aria-hidden><ZoomIn size={17} strokeWidth={2.2} /></span>
                       </div>
                       <figcaption>
                         <span>{T.mealName[d.mealType]?.[l]}</span>
@@ -283,7 +244,7 @@ export function HomeLanding({ locale: l, dishes, status, levels, date, calories,
                 );
               })}
             </ul>
-            <Link href="/menu" className="st-more">{fill(T.mpOpenAll[l], { n: menuSize })}</Link>
+            <Link href={lp(l, '/menu')} className="st-more">{fill(T.mpOpenAll[l], { n: menuSize })}</Link>
           </div>
         </section>
       )}
@@ -303,16 +264,6 @@ export function HomeLanding({ locale: l, dishes, status, levels, date, calories,
       </section>
 
       <KitchenFilm locale={l} />
-
-      <section className="st-reels" aria-labelledby="reels-title">
-        <div className="st-reels-head">
-          <h2 id="reels-title">{T.reelsTitle[l]}</h2>
-          <p>{T.reelsText[l]}</p>
-        </div>
-        <div className="st-reels-row">
-          {REELS.map(r => <Reel key={r.file} file={r.file} poster={r.poster} locale={l} />)}
-        </div>
-      </section>
 
       {/* ── the label on the lid ── */}
       <section className="st-why" id="about" aria-labelledby="why-title">

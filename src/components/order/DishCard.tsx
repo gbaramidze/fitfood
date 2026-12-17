@@ -1,7 +1,9 @@
 'use client';
 
 import React, { useEffect, useRef } from 'react';
-import { X } from 'lucide-react';
+import Link from 'next/link';
+import { ArrowRight, X } from 'lucide-react';
+import { dishHref } from '@/lib/i18n';
 import { Dish, Locale } from '@/types';
 import { DishPic, hasPic } from './DishPic';
 import { T } from './orderData';
@@ -46,6 +48,7 @@ export function DishCard({ dish, locale: l, onClose, onOrder }: Props) {
         <div className="dc-body">
           <span>{T.mealName[dish.mealType]?.[l]}{m.weightGrams > 0 && `, ${m.weightGrams} ${T.grams[l]}`}</span>
           <h3 id="dc-title">{dish.name[l]}</h3>
+          {dish.description?.[l] && <p className="dc-desc">{dish.description[l]}</p>}
           <dl>
             {facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
           </dl>
@@ -56,6 +59,7 @@ export function DishCard({ dish, locale: l, onClose, onOrder }: Props) {
             </>
           )}
           <button type="button" className="st-btn" onClick={onOrder}>{T.homePickRation[l]}</button>
+          <Link href={dishHref(l, dish)} className="dc-page">{T.dpPage[l]}<ArrowRight size={17} /></Link>
         </div>
       </div>
     </div>

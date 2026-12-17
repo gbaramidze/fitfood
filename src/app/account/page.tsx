@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { lp } from '@/lib/i18n';
 import { ArrowLeft, Check, CreditCard, LogOut } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
 import { supabase, isSupabaseConfigured } from '@/lib/supabaseClient';
@@ -333,7 +334,7 @@ export default function AccountPage() {
                   <p>{prettyPhone(demo ? DEMO_PHONE : userPhone)}</p>
                 </div>
                 <div className="ac-top-acts">
-                  <Link href="/#order" className="st-btn">{A.newOrder[l]}</Link>
+                  <Link href={lp(l, '/#order')} className="st-btn">{A.newOrder[l]}</Link>
                   <button type="button" className="st-btn ghost" onClick={logout}><LogOut size={17} aria-hidden /> {A.logout[l]}</button>
                 </div>
               </div>
@@ -348,7 +349,7 @@ export default function AccountPage() {
               ) : orders.length === 0 ? (
                 <section className="ac-empty">
                   <h2>{A.none[l]}</h2>
-                  <Link href="/#order" className="st-btn">{A.newOrder[l]}</Link>
+                  <Link href={lp(l, '/#order')} className="st-btn">{A.newOrder[l]}</Link>
                 </section>
               ) : (
                 <>

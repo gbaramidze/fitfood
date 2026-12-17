@@ -15,6 +15,7 @@ import { ALLERGENS_DATABASE } from '@/data/allergensList';
 import { buildMenu, isViable, swapCandidates } from '@/lib/rationRotation';
 import { CALORIE_LEVELS, mealsFor } from '@/lib/rationOptions';
 import { useRationDishes, videoSrc } from '@/lib/rationDishesService';
+import { lp } from '@/lib/i18n';
 import { kitchenDbService } from '@/services/kitchenDbService';
 import { KitchenClient } from '@/types/kitchen';
 import {
@@ -125,7 +126,7 @@ export function OrderExperience() {
     setProfile(q && fromSlug[q] ? { ...base, goal: fromSlug[q] } : base);
     setProfileSet(Boolean(saved));
     if (saved) setChoice('done'); // a returning customer: the level for them is already picked
-    if (q) window.history.replaceState(null, '', '/#order'); // links like /?program=slim go straight to the builder
+    if (q) window.history.replaceState(null, '', `${window.location.pathname}#order`); // links like /?program=slim go straight to the builder
     const sync = () => {
       const next = window.location.hash === '#order' ? 'order' : 'home';
       if (next === 'order') scrollTarget.current = '';
@@ -391,7 +392,7 @@ export function OrderExperience() {
       return;
     }
     scrollTarget.current = section;
-    window.history.pushState(null, '', next === 'order' ? '/#order' : '/');
+    window.history.pushState(null, '', next === 'order' ? `${window.location.pathname}#order` : window.location.pathname);
     setView(next);
   };
   /** from the home page: 1 = order the level on the table, 3 = the dishes of each day (a level has to be picked first) */
@@ -626,7 +627,7 @@ export function OrderExperience() {
             <p>{T.orderLead[l]}</p>
             {testCard && (
               <p className="ord-test" role="status">
-                <b>{T.testCardTitle[l]}</b> {T.testCardText[l]} <a href="/?test=off#order">{T.testCardOff[l]}</a>
+                <b>{T.testCardTitle[l]}</b> {T.testCardText[l]} <a href="?test=off#order">{T.testCardOff[l]}</a>
               </p>
             )}
           </div>
@@ -936,7 +937,7 @@ export function OrderExperience() {
                       {T.agree[l].split(/\[(\w+)\]/).map((part, i) => {
                         if (i % 2 === 0) return part;
                         const link = AGREE_LINKS[part as keyof typeof AGREE_LINKS];
-                        return <a key={part} href={link.href} target="_blank" rel="noopener">{link.text[l]}</a>;
+                        return <a key={part} href={lp(l, link.href)} target="_blank" rel="noopener">{link.text[l]}</a>;
                       })}
                     </label>
                     {duration > 2 && <p>{T.cancelPrice[l].replace('{n}', String(fullDayPrice(calories)))}</p>}

@@ -36,6 +36,16 @@ const HEIGHTS: Record<string, number> = {
   'salad-crab': 445,
   'salad-stolichny': 451,
   cheesecake: 457,
+  'cottage-pancakes': 609,
+  syrniki: 456,
+  'protein-waffles': 456,
+  'chocolate-protein-waffles': 450,
+  'rice-porridge': 698,
+  'protein-oatmeal': 690,
+  'fruit-salad-yogurt': 695,
+  'salad-shrimp': 609,
+  'salmon-sandwich': 614,
+  'potato-souffle-chicken-cheese': 702,
 };
 
 export interface DishPhoto { src: string; width: number; height: number }

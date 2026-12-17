@@ -8,9 +8,10 @@ import { useLanguage } from '@/context/LanguageContext';
 import { useRationDishes } from '@/lib/rationDishesService';
 import { SiteHeader } from './SiteHeader';
 import { SiteContacts } from './HomeLanding';
-import { DishCard } from './DishCard';
+import { DishLink } from './DishPage';
+import { dishHref, lp } from '@/lib/i18n';
 import { MENU_DECOR, TableDecor } from './TableDecor';
-import { DishPic, hasPic } from './DishPic';
+import { hasPic } from './DishPic';
 import { CONTACT, T } from './orderData';
 import './order.css';
 import './site.css';
@@ -22,13 +23,12 @@ const fill = (text: string, values: Record<string, string | number>) =>
   text.replace(/\{(\w+)\}/g, (_, k) => String(values[k] ?? ''));
 
 /** /menu: every dish of the rations, with photos, numbers and what is inside. */
-export function MenuPage() {
+export function MenuPage({ initial }: { initial?: Dish[] }) {
   const { locale: l } = useLanguage();
-  const { dishes, status } = useRationDishes();
+  const { dishes, status } = useRationDishes(initial);
   const [kind, setKind] = useState<MealType | 'all'>('all');
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<Sort>('menu');
-  const [open, setOpen] = useState<Dish | null>(null);
 
   // the packaged snacks (an apple, nuts) are not cooked dishes and stay out of the menu
   const menu = useMemo(() => dishes.filter(d => !d.id.startsWith('dish-sn-')), [dishes]);
@@ -111,16 +111,7 @@ export function MenuPage() {
             <ul className="st-grid mp-grid">
               {withPic.map((d, i) => (
                 <li key={d.id}>
-                  <button type="button" className="st-dish-btn" onClick={() => setOpen(d)} aria-haspopup="dialog">
-                    <figure className="st-dish">
-                      <div className="st-dish-img"><DishPic dish={d} sizes="(max-width: 700px) 50vw, 25vw" priority={i < 4} /></div>
-                      <figcaption>
-                        <span>{T.mealName[d.mealType]?.[l]}</span>
-                        <b>{d.name[l]}</b>
-                        <small>{fill(T.dishProtein[l], { kcal: d.macros.calories, p: Math.round(d.macros.protein) })}</small>
-                      </figcaption>
-                    </figure>
-                  </button>
+                  <DishLink dish={d} priority={i < 4} />
                 </li>
               ))}
             </ul>
@@ -143,10 +134,10 @@ export function MenuPage() {
                   {rest.map(d => (
                     <tr key={d.id}>
                       <th scope="row">
-                        <button type="button" onClick={() => setOpen(d)} aria-haspopup="dialog">
+                        <Link href={dishHref(l, d)}>
                           <small>{T.mealName[d.mealType]?.[l]}</small>
                           {d.name[l]}
-                        </button>
+                        </Link>
                       </th>
                       <td>{d.macros.calories}</td>
                       <td>{Math.round(d.macros.protein)}</td>
@@ -165,12 +156,11 @@ export function MenuPage() {
             <h2 id="mp-cta-title">{T.mpCtaTitle[l]}</h2>
             <p>{T.mpCtaText[l]}</p>
           </div>
-          <Link href="/#order" className="st-btn">{T.homePickRation[l]}</Link>
+          <Link href={lp(l, '/#order')} className="st-btn">{T.homePickRation[l]}</Link>
         </section>
       </main>
       <SiteContacts locale={l} />
 
-      {open && <DishCard dish={open} locale={l} onClose={() => setOpen(null)} onOrder={() => { window.location.href = '/#order'; }} />}
     </div>
   );
 }

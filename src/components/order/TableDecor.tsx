@@ -78,22 +78,18 @@ export function TableDecor({ items, className }: { items: DecorItem[]; className
 
 /** around the six trays in the home hero (positions in % of the tray spread) */
 export const HERO_DECOR: DecorItem[] = [
-  { k: 'disc', x: 6, y: 4, s: 620, z: 4 },
-  { k: 'ring', x: -14, y: 46, s: 330, z: 8 },
-  { k: 'dots', x: 90, y: 84, s: 92, z: 6 },
-  { k: 'half', x: -9, y: 51, s: 46, r: -90, z: 10 },
-  { k: 'spinach', x: -15, y: 16, s: 150, r: -18, z: 12 },
-  { k: 'rosemary', x: 72, y: -14, s: 74, r: 74, z: 16, top: true, sway: true },
-  { k: 'tomato', x: 41, y: 33, s: 50, z: 22, top: true },
-  { k: 'tomato', x: 96, y: 29, s: 42, r: 130, z: 18 },
-  { k: 'bellpepper', x: 93, y: 52, s: 78, r: 24, z: 14 },
-  { k: 'lemon', x: -8, y: 82, s: 96, r: -24, z: 12 },
-  { k: 'cucumber', x: 48, y: 93, s: 64, z: 14, top: true },
-  { k: 'chili', x: 70, y: 99, s: 132, r: -8, z: 16 },
-  { k: 'pepper1', x: 41, y: 60, s: 40, r: 10, z: 24, top: true },
-  { k: 'pepper3', x: 96, y: 7, s: 13, z: 20 },
-  { k: 'pepper2', x: -5, y: 64, s: 30, r: 40, z: 20 },
-];
+  // around the board only: nothing lies on a tray
+  { k: 'spinach', x: -11, y: 18, s: 130, r: -18, z: 12 },
+  { k: 'rosemary', x: 70, y: -13, s: 70, r: 74, z: 16, sway: true },
+  { k: 'tomato', x: 95.5, y: 30, s: 42, r: 130, z: 18 },
+  { k: 'bellpepper', x: 94, y: 50, s: 74, r: 24, z: 14 },
+  { k: 'lemon', x: -8, y: 78, s: 88, r: -24, z: 12 },
+  { k: 'cucumber', x: 40, y: 95.5, s: 54, z: 14 },
+  { k: 'chili', x: 64, y: 96.5, s: 118, r: -8, z: 16 },
+  { k: 'pepper1', x: 48.4, y: 31.6, s: 26, r: 10, z: 24 },
+  { k: 'pepper2', x: -3, y: 62, s: 26, r: 40, z: 20 },
+  { k: 'pepper3', x: 96, y: 8, s: 13, z: 20 },
+]
 
 /** a smaller still life around one or two trays on the other pages (positions in % of the tray box) */
 export const TRAY_DECOR: DecorItem[] = [

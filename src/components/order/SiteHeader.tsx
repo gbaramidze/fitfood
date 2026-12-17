@@ -6,6 +6,7 @@ import { Check, ChevronDown, Globe, Menu, User, X } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
 import { Locale } from '@/types';
 import { T } from './orderData';
+import { lp } from '@/lib/i18n';
 import './site.css';
 
 /** Where a menu item leads. Everything except the account lives on the home page. */
@@ -52,6 +53,32 @@ export function SiteHeader({ active, onNav }: Props) {
     };
   }, [menuOpen, langOpen]);
 
+  // scrolling down hides the header, any scroll up brings it straight back; it stays while a menu is open or a key is in it
+  useEffect(() => {
+    const html = document.documentElement;
+    let last = window.scrollY;
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const y = window.scrollY;
+      const dy = y - last;
+      last = y;
+      const keep = y < (root.current?.offsetHeight ?? 72) || root.current?.contains(document.activeElement) || root.current?.querySelector('[aria-expanded="true"]');
+      if (keep || dy < 0) html.classList.remove('hdr-off');
+      else if (dy > 2) html.classList.add('hdr-off');
+    };
+    const onScroll = () => { if (!frame) frame = requestAnimationFrame(update); };
+    const onFocus = () => { if (root.current?.contains(document.activeElement)) html.classList.remove('hdr-off'); };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    document.addEventListener('focusin', onFocus);
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      document.removeEventListener('focusin', onFocus);
+      cancelAnimationFrame(frame);
+      html.classList.remove('hdr-off');
+    };
+  }, []);
+
   const follow = (target: NavTarget) => (e: React.MouseEvent) => {
     setMenuOpen(false);
     if (!onNav || target === 'menu' || e.metaKey || e.ctrlKey || e.shiftKey) return; // the menu is a page of its own
@@ -62,14 +89,14 @@ export function SiteHeader({ active, onNav }: Props) {
   return (
     <header className="st-header" ref={root}>
       <div className="st-header-in">
-        <Link href="/" className="st-logo" aria-label="FitFood" onClick={follow('home')}><span aria-hidden /></Link>
+        <Link href={lp(l)} className="st-logo" aria-label="FitFood" onClick={follow('home')}><span aria-hidden /></Link>
         <nav id="st-nav" className={`st-nav${menuOpen ? ' open' : ''}`}>
           {ITEMS.map(i => (
-            <Link key={i.id} href={HREF[i.id]} aria-current={active === i.id ? 'page' : undefined} onClick={follow(i.id)}>{i.label[l]}</Link>
+            <Link key={i.id} href={lp(l, HREF[i.id])} aria-current={active === i.id ? 'page' : undefined} onClick={follow(i.id)}>{i.label[l]}</Link>
           ))}
         </nav>
         <div className="st-tools">
-          <Link href={HREF.order} className="st-order" aria-current={active === 'order' ? 'page' : undefined} onClick={follow('order')}>{T.order[l]}</Link>
+          <Link href={lp(l, HREF.order)} className="st-order" aria-current={active === 'order' ? 'page' : undefined} onClick={follow('order')}>{T.order[l]}</Link>
           <Link href="/account" className="st-icon" aria-label={T.account[l]} title={T.account[l]} aria-current={active === 'account' ? 'page' : undefined}><User size={21} /></Link>
           <div className="st-lang">
             <button

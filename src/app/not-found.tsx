@@ -9,6 +9,7 @@ import { SiteContacts } from '@/components/order/HomeLanding';
 import { T } from '@/components/order/orderData';
 import '@/components/order/order.css';
 import '@/components/order/site.css';
+import { lp } from '@/lib/i18n';
 
 /** A missing page: say so plainly and lead back to the menu and the rations. */
 export default function NotFound() {
@@ -22,8 +23,8 @@ export default function NotFound() {
             <h1>{T.nfTitle[l]}</h1>
             <p>{T.nfText[l]}</p>
             <div className="hx-acts">
-              <Link href="/" className="st-btn">{T.nfHome[l]}</Link>
-              <Link href="/menu" className="st-btn ghost">{T.mpTitle[l]}</Link>
+              <Link href={lp(l)} className="st-btn">{T.nfHome[l]}</Link>
+              <Link href={lp(l, '/menu')} className="st-btn ghost">{T.mpTitle[l]}</Link>
             </div>
           </div>
           {/* eslint-disable-next-line @next/next/no-img-element */}

@@ -58,13 +58,21 @@ interface LevelsProps {
 /** Every calorie level with its number of dishes and its price. */
 export function LevelList({ locale: l, levels, value, onPick, best, min = 0, onCalculate, wide, focus }: LevelsProps) {
   const box = useRef<HTMLElement>(null);
+  const row = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (focus) box.current?.focus({ preventScroll: true });
   }, [focus]);
+  // on a phone the levels are one sliding row: keep the chosen one in sight, without moving the page
+  useEffect(() => {
+    const el = row.current;
+    const on = el?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (!el || !on || el.scrollWidth <= el.clientWidth) return;
+    el.scrollTo({ left: on.offsetLeft - (el.clientWidth - on.offsetWidth) / 2, behavior: 'smooth' });
+  }, [value]);
   return (
     <section className={`st-levels${wide ? ' wide' : ''}`} ref={box} tabIndex={-1} aria-labelledby="lv-title">
       <h2 id="lv-title">{T.homeKcalLabel[l]}</h2>
-      <div>
+      <div ref={row}>
         {levels.map(o => (
           <button key={o.cal} type="button" className="op lv" aria-pressed={o.cal === value} disabled={o.cal < min} onClick={() => onPick(o.cal)}>
             <b>{o.cal}<i> {T.kcal[l]}</i></b>

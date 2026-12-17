@@ -183,7 +183,7 @@ export const T = {
   navLang: s('ენა', 'Язык', 'Language'),
 
   // home page
-  homeTitle: s('მთელი დღის კვება, უკვე მზად', 'Еда на весь день, уже готовая', 'A whole day of food, already cooked'),
+  homeTitle: s('რაციონი მომზადების გარეშე', 'Рацион без готовки', 'Meals without the cooking'),
   homeSub: s(
     'აირჩიე კალორია და ნახე, რას მიიღებ. ბათუმში მოგიტანთ საღამოს.',
     'Выберите калории и посмотрите, что получите. По Батуми привозим вечером.',
@@ -250,9 +250,9 @@ export const T = {
 
   // home page, 2026-12 redesign
   homeHeroSub: s(
-    'რეალური კერძები ჩვენი სამზარეულოდან, დათვლილი კალორიებით. აირჩიე ნორმა, ჩვენ მოვამზადებთ და საღამოს მოგიტანთ.',
-    'Настоящие блюда с нашей кухни, с посчитанными калориями. Выберите норму, а мы приготовим и привезём вечером.',
-    'Real dishes from our own kitchen, with the calories counted. Pick your number; we cook it and bring it in the evening.'
+    'კერძები ჩვენი სამზარეულოდან, დათვლილი კალორიებით. ბათუმში საღამოს მოგიტანთ.',
+    'Блюда с нашей кухни, калории уже посчитаны. Привозим по Батуми вечером.',
+    'Dishes from our kitchen, calories already counted. Delivered in Batumi in the evening.'
   ),
   homePickRation: s('რაციონის არჩევა', 'Выбрать рацион', 'Choose a ration'),
   factKcal: s('კკალ დღეში', 'ккал в день', 'kcal a day'),
@@ -275,6 +275,18 @@ export const T = {
   stHow3Text: s('რაღაც არ გიყვარს? ნებისმიერი კერძი შეცვალე ნებისმიერ დღეს.', 'Что-то не любите? Замените любое блюдо в любой день.', "Not keen on something? Swap any dish on any day."),
   stHow4: s('მიიღე საღამოს', 'Получайте вечером', 'Receive it in the evening'),
   stHow4Text: s('კურიერი მოგიტანს 20:00-დან 23:00-მდე, შენს მიერ არჩეულ საათში.', 'Курьер привезёт с 20:00 до 23:00, в выбранный вами час.', 'A courier brings it between 20:00 and 23:00, in the hour you choose.'),
+  dpAllergens: s('ალერგენები', 'Аллергены', 'Allergens'),
+  dpMore: s('კიდევ მენიუდან', 'Ещё из меню', 'More from the menu'),
+  dpInRation: s(
+    'ეს კერძი რაციონებშია. კალორიას შენ ირჩევ, კერძს კი ნებისმიერ დღეს შეცვლი.',
+    'Это блюдо входит в рационы. Калории выбираете вы, а любое блюдо можно заменить в любой день.',
+    'This dish is part of the rations. You pick the calories and can swap any dish on any day.'
+  ),
+  dpPage: s('კერძის გვერდი', 'Страница блюда', 'Dish page'),
+  dpBack: s('მთელი მენიუ', 'Всё меню', 'Whole menu'),
+  storyClose: s('დახურვა', 'Закрыть', 'Close'),
+  storySoundOn: s('ხმის ჩართვა', 'Включить звук', 'Turn the sound on'),
+  storySoundOff: s('ხმის გამორთვა', 'Выключить звук', 'Turn the sound off'),
   reelsTitle: s('როგორ ვამზადებთ', 'Как мы готовим', 'How we cook'),
   reelsText: s('ოთხი კერძი მენიუდან, დაჭრიდან შეფუთვამდე.', 'Четыре блюда из меню, от нарезки до упаковки.', 'Four dishes from the menu, from chopping to packing.'),
   whyLid: s('კალორია და მაკროები ყველა თავსახურზე', 'КБЖУ на каждой крышке', 'Calories and macros on every lid'),

@@ -9,6 +9,7 @@ import { SiteContacts } from './HomeLanding';
 import { COMPANY, CONTACT, T } from './orderData';
 import './order.css';
 import './site.css';
+import { lp } from '@/lib/i18n';
 
 const IDS: LegalId[] = ['terms', 'refund', 'privacy'];
 
@@ -31,7 +32,7 @@ export function LegalPage({ id }: { id: LegalId }) {
         <div className="lg-in">
           <nav className="lg-nav" aria-label={T.legalDocs[l]}>
             {IDS.map(x => (
-              <Link key={x} href={`/${x}`} aria-current={x === id ? 'page' : undefined}>{LEGAL[x][l].title}</Link>
+              <Link key={x} href={lp(l, `/${x}`)} aria-current={x === id ? 'page' : undefined}>{LEGAL[x][l].title}</Link>
             ))}
           </nav>
           <article className="lg-text">
