@@ -115,6 +115,7 @@ export const CLIENT_STATUS: Record<string, Pair> = {
   active: ['Активный', 'აქტიური'],
   paused: ['Пауза', 'პაუზა'],
   completed: ['Завершён', 'დასრულებული'],
+  unpaid: ['Ждёт оплаты', 'გადახდის მოლოდინში'],
 };
 export const CLIENT_SLOTS: Record<string, Pair> = {
   morning: ['Утро 06:30–08:30', 'დილა 06:30–08:30'],

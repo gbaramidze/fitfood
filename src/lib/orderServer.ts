@@ -56,6 +56,19 @@ export async function releaseToKitchen(db: SupabaseClient, orderId: string, { cr
   return !insertError;
 }
 
+/**
+ * A cancelled order must not be cooked: its kitchen card goes on pause. `hold: false` undoes that when the order is taken back.
+ * Finished, unpaid and missing cards are left alone. Returns false when the card could not be written.
+ */
+export async function holdInKitchen(db: SupabaseClient, orderId: string, hold: boolean): Promise<boolean> {
+  const { error } = await db
+    .from('kitchen_clients')
+    .update({ status: hold ? 'paused' : 'active' })
+    .eq('id', orderId)
+    .eq('status', hold ? 'active' : 'paused');
+  return !error;
+}
+
 /** Creates the card-payment link for a stored order and marks it "pending". Returns null when online payment is not set up. */
 export async function startOnlinePayment(
   db: SupabaseClient,

@@ -400,11 +400,13 @@ export function useSave() {
   const { t } = useT();
   const { say } = useFeedback();
   const [busy, setBusy] = useState(false);
-  const save = useCallback(async (run: () => Promise<boolean>, done: string, failed?: string) => {
+  /** `run` answers true when all is saved, or a text to show when only a part of it is. */
+  const save = useCallback(async (run: () => Promise<boolean | string>, done: string, failed?: string) => {
     setBusy(true);
-    const ok = await run().catch(() => false);
+    const result = await run().catch(() => false);
+    const ok = result === true;
     setBusy(false);
-    say(ok ? done : failed || t('Не сохранилось. Проверьте интернет и повторите.', 'არ შეინახა. შეამოწმეთ ინტერნეტი და სცადეთ ხელახლა.'), ok ? 'good' : 'bad');
+    say(ok ? done : (typeof result === 'string' && result) || failed || t('Не сохранилось. Проверьте интернет и повторите.', 'არ შეინახა. შეამოწმეთ ინტერნეტი და სცადეთ ხელახლა.'), ok ? 'good' : 'bad');
     return ok;
   }, [say, t]);
   return { busy, save };

@@ -11,7 +11,7 @@ import { kitchenDbService } from '@/services/kitchenDbService';
 import type { KitchenCheck, KitchenClient, KitchenClientStatus, KitchenDeliverySlot } from '@/types/kitchen';
 import { Badge, Btn, Card, Empty, Field, FieldSelect, Modal, Note, NumberInput, Page, SearchBox, Seg, Table, todayKey, useFeedback, useSave, useT, type Col, type Tone } from '../ui';
 
-const TONE: Record<string, Tone> = { active: 'good', paused: 'warn', completed: 'calm' };
+const TONE: Record<string, Tone> = { active: 'good', paused: 'warn', completed: 'calm', unpaid: 'warn' };
 const PREFIX = 'rsent:';
 
 type Draft = Omit<KitchenClient, 'calories' | 'totalDays' | 'deliveredDays'> & { calories: string; totalDays: string; deliveredDays: string };
@@ -96,7 +96,7 @@ export const ClientsScreen: React.FC = () => {
       {!clients ? !failed && <div className="ad-skeleton tall" /> : (
         <Card flush>
           <div className="ad-card-head"><div className="ad-tools">
-            <Seg<KitchenClientStatus | 'all'> label={t('Состояние', 'სტატუსი')} value={status} onChange={setStatus} options={[...(['active', 'paused', 'completed'] as const).map(id => ({ id, label: pick(CLIENT_STATUS, id, lang), count: list.filter(c => c.status === id).length })), { id: 'all', label: t('Все', 'ყველა'), count: list.length }]} />
+            <Seg<KitchenClientStatus | 'all'> label={t('Состояние', 'სტატუსი')} value={status} onChange={setStatus} options={[...(['active', 'unpaid', 'paused', 'completed'] as const).filter(id => id !== 'unpaid' || id === status || list.some(c => c.status === id)).map(id => ({ id, label: pick(CLIENT_STATUS, id, lang), count: list.filter(c => c.status === id).length })), { id: 'all', label: t('Все', 'ყველა'), count: list.length }]} />
             <SearchBox value={query} onChange={setQuery} placeholder={t('Имя, телефон, адрес', 'სახელი, ტელეფონი, მისამართი')} />
           </div></div>
           <Table cards label={t('Клиенты', 'კლიენტები')} cols={cols} rows={shown} rowKey={c => c.id} onRow={c => setDraft(toDraft(c))} rowLabel={c => t(`Изменить: ${c.clientName}`, `შეცვლა: ${c.clientName}`)}

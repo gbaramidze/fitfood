@@ -5,7 +5,7 @@ import { useAdmin } from '@/context/AdminContext';
 import { SLOTS } from '@/components/order/orderData';
 import { ORDER_PAY_METHOD, ORDER_PAY_STATUS, ORDER_STATUS, dayName, exact, num, pick, plural, timeName } from '@/lib/admin/labels';
 import { FINISHED, canDeleteOrder } from '@/lib/admin/orders';
-import { useNames, useSiteOrders, type SiteOrder } from '../data';
+import { useNames, useSiteOrders, type OrderSaved, type SiteOrder } from '../data';
 import { Badge, Btn, Card, Empty, Modal, Note, Page, SearchBox, Seg, Stat, Table, useFeedback, useSave, useT, type Col, type Tone } from '../ui';
 
 const TONE: Record<string, Tone> = { new: 'warn', confirmed: 'info', active: 'good', completed: 'calm', cancelled: 'calm' };
@@ -63,25 +63,30 @@ export const OrdersScreen: React.FC = () => {
     confirmed: { to: 'active', label: t('Начать доставку', 'მიწოდების დაწყება') },
     active: { to: 'completed', label: t('Завершить заказ', 'შეკვეთის დასრულება') },
   };
-  const move = (o: SiteOrder, to: string) => save(() => change(o.id, { status: to }), t(`Заказ ${o.id}: ${pick(ORDER_STATUS, to, 'ru').toLowerCase()}`, `შეკვეთა ${o.id}: ${pick(ORDER_STATUS, to, 'ka')}`));
+  const withKitchen = async (saved: Promise<OrderSaved>, partly?: string) => {
+    const r = await saved;
+    return r === 'kitchen' ? partly || t('Заказ сохранён, а карточка на кухне осталась прежней. Поправьте её в разделе «Клиенты» или на планшете.', 'შეკვეთა შენახულია, მაგრამ სამზარეულოს ბარათი იგივე დარჩა. შეასწორეთ «კლიენტებში» ან პლანშეტზე.') : r;
+  };
+  const move = (o: SiteOrder, to: string) => save(() => withKitchen(change(o.id, { status: to })), t(`Заказ ${o.id}: ${pick(ORDER_STATUS, to, 'ru').toLowerCase()}`, `შეკვეთა ${o.id}: ${pick(ORDER_STATUS, to, 'ka')}`));
   const cancel = async (o: SiteOrder) => {
-    if (await ask({ title: t(`Отменить заказ ${o.id}?`, `გავაუქმოთ შეკვეთა ${o.id}?`), text: t(o.payment_status === 'paid' ? 'Он уже оплачен. Деньги сами не вернутся, возврат делается в банке.' : 'Клиенту сообщение не отправляется, позвоните сами.', o.payment_status === 'paid' ? 'უკვე გადახდილია. თანხა ავტომატურად არ დაბრუნდება, დაბრუნება ბანკში კეთდება.' : 'კლიენტს შეტყობინება არ ეგზავნება, დაურეკეთ.'), yes: t('Отменить заказ', 'შეკვეთის გაუქმება'), danger: true })) await move(o, 'cancelled');
+    if (await ask({ title: t(`Отменить заказ ${o.id}?`, `გავაუქმოთ შეკვეთა ${o.id}?`), text: t(o.payment_status === 'paid' ? 'Кухня перестанет его готовить. Он уже оплачен: деньги сами не вернутся, возврат делается в банке.' : 'Клиенту сообщение не отправляется, позвоните сами.', o.payment_status === 'paid' ? 'სამზარეულო მის მომზადებას შეწყვეტს. უკვე გადახდილია: თანხა ავტომატურად არ დაბრუნდება, დაბრუნება ბანკში კეთდება.' : 'კლიენტს შეტყობინება არ ეგზავნება, დაურეკეთ.'), yes: t('Отменить заказ', 'შეკვეთის გაუქმება'), danger: true })) await move(o, 'cancelled');
   };
   const markPaid = async (o: SiteOrder) => {
-    if (await ask({ title: t(`Деньги за ${o.id} получены?`, `${o.id}-ის თანხა მიღებულია?`), text: t(`${exact(Number(o.total))}, ${pick(ORDER_PAY_METHOD, o.payment_method, 'ru').toLowerCase()}. Новый заказ сразу станет подтверждённым.`, `${exact(Number(o.total))}, ${pick(ORDER_PAY_METHOD, o.payment_method, 'ka')}. ახალი შეკვეთა მაშინვე დადასტურდება.`), yes: t('Да, получены', 'დიახ, მიღებულია') })) {
-      await save(() => change(o.id, { paid: true }), t('Оплата отмечена', 'გადახდა მონიშნულია'));
+    if (await ask({ title: t(`Деньги за ${o.id} получены?`, `${o.id}-ის თანხა მიღებულია?`), text: t(`${exact(Number(o.total))}, ${pick(ORDER_PAY_METHOD, o.payment_method, 'ru').toLowerCase()}. Новый заказ сразу станет подтверждённым и появится на кухне.`, `${exact(Number(o.total))}, ${pick(ORDER_PAY_METHOD, o.payment_method, 'ka')}. ახალი შეკვეთა მაშინვე დადასტურდება და სამზარეულოში გამოჩნდება.`), yes: t('Да, получены', 'დიახ, მიღებულია') })) {
+      await save(() => withKitchen(change(o.id, { paid: true })), t('Оплата отмечена', 'გადახდა მონიშნულია'));
     }
   };
+  const cardLeft = t('Из админки удалено, а карточка на кухне осталась. Удалите её на планшете кухни.', 'ადმინიდან წაიშალა, მაგრამ სამზარეულოს ბარათი დარჩა. წაშალეთ სამზარეულოს პლანშეტზე.');
   const drop = async (o: SiteOrder) => {
     const paidNow = o.payment_status === 'paid';
     const paying = o.payment_method === 'online' && o.payment_status === 'pending';
     const text = [
-      t('Вернуть его будет нельзя. Он пропадёт и из личного кабинета клиента.', 'დაბრუნება შეუძლებელი იქნება. შეკვეთა კლიენტის პირადი კაბინეტიდანაც გაქრება.'),
+      t('Вернуть его будет нельзя. Он пропадёт и с планшета кухни, и из личного кабинета клиента.', 'დაბრუნება შეუძლებელი იქნება. შეკვეთა სამზარეულოს პლანშეტიდანაც და კლიენტის პირადი კაბინეტიდანაც გაქრება.'),
       paidNow && t(`Заказ оплачен (${exact(Number(o.paid_amount ?? o.total))}): запись об оплате тоже удалится, а деньги клиенту сами не вернутся.`, `შეკვეთა გადახდილია (${exact(Number(o.paid_amount ?? o.total))}): გადახდის ჩანაწერიც წაიშლება, თანხა კი კლიენტს ავტომატურად არ დაუბრუნდება.`),
       paying && t('Клиент открыл оплату картой и мог ещё не закончить.', 'კლიენტმა ბარათით გადახდა გახსნა და შესაძლოა ჯერ არ დაუსრულებია.'),
     ].filter(Boolean).join(' ');
     if (await ask({ title: t(`Удалить заказ ${o.id} навсегда?`, `წავშალოთ შეკვეთა ${o.id} სამუდამოდ?`), text, yes: t('Удалить навсегда', 'სამუდამოდ წაშლა'), danger: true })) {
-      await save(() => remove([o.id]), t(`Заказ ${o.id} удалён`, `შეკვეთა ${o.id} წაიშალა`), t('Заказ не удалён. Проверьте интернет и повторите.', 'შეკვეთა არ წაიშალა. შეამოწმეთ ინტერნეტი და სცადეთ თავიდან.'));
+      await save(() => withKitchen(remove([o.id]), cardLeft), t(`Заказ ${o.id} удалён`, `შეკვეთა ${o.id} წაიშალა`), t('Заказ не удалён. Проверьте интернет и повторите.', 'შეკვეთა არ წაიშალა. შეამოწმეთ ინტერნეტი და სცადეთ თავიდან.'));
     }
   };
   // paid ones are left out: each of them is a payment to look at, so they are deleted one by one
@@ -90,7 +95,7 @@ export const OrdersScreen: React.FC = () => {
     const ids = junk.map(o => o.id);
     const n = `${ids.length} ${plural(ids.length, 'заказ', 'заказа', 'заказов')}`;
     if (await ask({ title: t(`Удалить ${n} навсегда?`, `წავშალოთ ${ids.length} შეკვეთა სამუდამოდ?`), text: t(`Вернуть их будет нельзя: ${ids.join(', ')}. Оплаченные останутся в списке.`, `დაბრუნება შეუძლებელი იქნება: ${ids.join(', ')}. გადახდილები სიაში დარჩება.`), yes: t('Удалить навсегда', 'სამუდამოდ წაშლა'), danger: true })) {
-      await save(() => remove(ids), t(`Удалено: ${n}`, `წაიშალა ${ids.length} შეკვეთა`), t('Удалились не все заказы. Проверьте список и повторите.', 'ყველა შეკვეთა არ წაიშალა. შეამოწმეთ სია და სცადეთ თავიდან.'));
+      await save(() => withKitchen(remove(ids), cardLeft), t(`Удалено: ${n}`, `წაიშალა ${ids.length} შეკვეთა`), t('Удалились не все заказы. Проверьте список и повторите.', 'ყველა შეკვეთა არ წაიშალა. შეამოწმეთ სია და სცადეთ თავიდან.'));
     }
   };
   const slot = (o: SiteOrder) => SLOTS.find(s => s.id === o.delivery_slot)?.time || o.delivery_slot || '';
@@ -103,8 +108,8 @@ export const OrdersScreen: React.FC = () => {
       {(state === 'ready' || orders.length > 0) && <>
         <div className="ad-stats">
           <Stat label={t('Новые', 'ახალი')} value={num(orders.filter(o => o.status === 'new').length)} note={t('ждут подтверждения', 'ელოდება დადასტურებას')} onClick={() => setStatus('new')} />
-          <Stat label={t('Оплачено', 'გადახდილი')} value={exact(sum(paid))} note={t(`${paid.length} заказов`, `${paid.length} შეკვეთა`)} />
-          <Stat label={t('Ждём оплату', 'გადახდის მოლოდინში')} value={exact(sum(waiting))} note={t(`${waiting.length} заказов`, `${waiting.length} შეკვეთა`)} />
+          <Stat label={t('Оплачено', 'გადახდილი')} value={exact(sum(paid))} note={t(`${paid.length} ${plural(paid.length, 'заказ', 'заказа', 'заказов')}`, `${paid.length} შეკვეთა`)} />
+          <Stat label={t('Ждём оплату', 'გადახდის მოლოდინში')} value={exact(sum(waiting))} note={t(`${waiting.length} ${plural(waiting.length, 'заказ', 'заказа', 'заказов')}`, `${waiting.length} შეკვეთა`)} />
         </div>
         <Card flush>
           <div className="ad-card-head"><div className="ad-tools">

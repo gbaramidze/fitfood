@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { denyUnlessAdmin } from '@/lib/admin/auth';
 import { FINISHED, readOrderIds } from '@/lib/admin/orders';
 import { getServiceSupabase } from '@/lib/serverSupabase';
-import { TEST_PREFIX } from '@/lib/orderServer';
+import { TEST_PREFIX, holdInKitchen, isTestOrder, releaseToKitchen } from '@/lib/orderServer';
 
 export const dynamic = 'force-dynamic';
 
@@ -36,7 +36,10 @@ export async function GET() {
   return NextResponse.json({ orders: rows }, { headers: { 'Cache-Control': 'no-store' } });
 }
 
-/** { id, status } moves an order on; { id, paid: true } records a transfer or a payment at the gym. */
+/**
+ * { id, status } moves an order on; { id, paid: true } records a transfer or a payment at the gym.
+ * `kitchen: false` in the answer: the order is saved, but its card on the kitchen tablet could not be changed with it.
+ */
 export async function PATCH(req: NextRequest) {
   const denied = await denyUnlessAdmin();
   if (denied) return denied;
@@ -60,17 +63,29 @@ export async function PATCH(req: NextRequest) {
       .select(FIELDS)
       .single();
     if (e2) return NextResponse.json({ error: 'db' }, { status: 502 });
-    return NextResponse.json({ order: data });
+    // the kitchen sees an order only when it is paid; a cancelled one stays hidden until it is taken back
+    const kitchen = isTestOrder(id) || order.status === 'cancelled' || (await releaseToKitchen(db, id, { create: true }));
+    return NextResponse.json({ order: data, kitchen });
   }
 
   if (!STATUSES.includes(b.status)) return NextResponse.json({ error: 'bad_request' }, { status: 400 });
+  const { data: before, error: e1 } = await db.from('site_orders').select('status').eq('id', id).maybeSingle();
+  if (e1) return NextResponse.json({ error: 'db' }, { status: 502 });
+  if (!before) return NextResponse.json({ error: 'not_found' }, { status: 404 });
   const { data, error } = await db.from('site_orders').update({ status: b.status }).eq('id', id).select(FIELDS).maybeSingle();
   if (error) return NextResponse.json({ error: 'db' }, { status: 502 });
   if (!data) return NextResponse.json({ error: 'not_found' }, { status: 404 });
-  return NextResponse.json({ order: data });
+
+  let kitchen = true;
+  if (b.status === 'cancelled') kitchen = await holdInKitchen(db, id, true);
+  else if (before.status === 'cancelled' && data.payment_status === 'paid' && !isTestOrder(id)) {
+    // paid while it was cancelled: the card is still hidden; paid before that: it is on pause
+    kitchen = (await holdInKitchen(db, id, false)) && (await releaseToKitchen(db, id, { create: false }));
+  }
+  return NextResponse.json({ order: data, kitchen });
 }
 
-/** { ids } deletes orders for good. Answers with the ids that are gone: paid orders still in work are left alone. */
+/** { ids } deletes orders and their kitchen cards for good. Answers with the ids that are gone: paid orders still in work are left alone. */
 export async function DELETE(req: NextRequest) {
   const denied = await denyUnlessAdmin();
   if (denied) return denied;
@@ -86,5 +101,12 @@ export async function DELETE(req: NextRequest) {
     console.error('admin orders delete failed:', error.message);
     return NextResponse.json({ error: 'db' }, { status: 502 });
   }
-  return NextResponse.json({ deleted: data.map(o => o.id) });
+  const deleted = data.map(o => o.id);
+  let kitchen = true;
+  if (deleted.length) {
+    const { error: e2 } = await db.from('kitchen_clients').delete().in('id', deleted);
+    if (e2) console.error('kitchen cards of deleted orders were not removed:', e2.message);
+    kitchen = !e2;
+  }
+  return NextResponse.json({ deleted, kitchen });
 }

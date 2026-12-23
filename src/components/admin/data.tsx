@@ -122,13 +122,16 @@ export interface SiteOrder {
   created_at: string;
 }
 
+/** 'kitchen': the order itself is saved, but its card on the kitchen tablet is not. */
+export type OrderSaved = boolean | 'kitchen';
+
 interface SiteOrders {
   orders: SiteOrder[];
   state: 'loading' | 'ready' | 'error' | 'not_configured';
   reload: () => Promise<void>;
-  change: (id: string, patch: { status: string } | { paid: true }) => Promise<boolean>;
+  change: (id: string, patch: { status: string } | { paid: true }) => Promise<OrderSaved>;
   /** Deletes for good. True when every one of them is gone. */
-  remove: (ids: string[]) => Promise<boolean>;
+  remove: (ids: string[]) => Promise<OrderSaved>;
 }
 const SiteOrdersContext = createContext<SiteOrders | null>(null);
 
@@ -161,17 +164,18 @@ export const SiteOrdersProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const change = useCallback<SiteOrders['change']>(async (id, patch) => {
     const r = await fetch('/api/admin/orders', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, ...patch }) }).catch(() => null);
     if (!r?.ok) return false;
-    const { order } = await r.json();
+    const { order, kitchen } = await r.json();
     setOrders(prev => prev.map(o => (o.id === id ? order : o)));
-    return true;
+    return kitchen === false ? 'kitchen' : true;
   }, []);
 
   const remove = useCallback<SiteOrders['remove']>(async ids => {
     const r = await fetch('/api/admin/orders', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids }) }).catch(() => null);
     if (!r?.ok) return false;
-    const gone = new Set<string>((await r.json()).deleted);
+    const { deleted, kitchen } = await r.json();
+    const gone = new Set<string>(deleted);
     setOrders(prev => prev.filter(o => !gone.has(o.id)));
-    if (ids.every(id => gone.has(id))) return true;
+    if (ids.every(id => gone.has(id))) return kitchen === false ? 'kitchen' : true;
     await reload(); // something was paid or deleted elsewhere in the meantime
     return false;
   }, [reload]);
