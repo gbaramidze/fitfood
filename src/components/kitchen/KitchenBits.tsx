@@ -2,9 +2,10 @@
 
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, X } from 'lucide-react';
+import { Check, LayoutGrid, List, X } from 'lucide-react';
 import { LazyProductImage } from '@/components/partner/LazyProductImage';
 import { useKitchen } from '@/context/KitchenContext';
+import { isCutout } from '@/data/dishPhotos';
 import { SpoilageInfo } from '@/lib/kitchenPlanHelper';
 
 /** Big thumb-sized tick. `label` is the action word, e.g. "მომზადებულია". */
@@ -44,7 +45,7 @@ export const ProgressBar: React.FC<{ done: number; total: number; label?: string
   );
 };
 
-const SPOIL_LABEL: Record<SpoilageInfo['level'], string> = {
+export const SPOIL_LABEL: Record<SpoilageInfo['level'], string> = {
   none: '',
   watch: 'დააკვირდით',
   high: 'ყურადღება',
@@ -70,6 +71,58 @@ export const SpoilNote: React.FC<{ spoilage: SpoilageInfo; stockNow: number; red
   );
 };
 
+/** Compact list / large cards. One setting for the cooking list and the halls. */
+export const ViewToggle: React.FC = () => {
+  const { view, setView } = useKitchen();
+  return (
+    <div className="kt-view-toggle" role="group" aria-label="ხედი">
+      <button type="button" className={view === 'list' ? 'is-active' : ''} aria-pressed={view === 'list'} onClick={() => setView('list')}>
+        <List size={20} aria-hidden="true" /> სია
+      </button>
+      <button type="button" className={view === 'cards' ? 'is-active' : ''} aria-pressed={view === 'cards'} onClick={() => setView('cards')}>
+        <LayoutGrid size={20} aria-hidden="true" /> ბარათები
+      </button>
+    </div>
+  );
+};
+
+/** One dish as a line of the compact list: photo, name with details, quantity, tick. */
+export const CompactRow: React.FC<{
+  photo: React.ReactNode;
+  title: string;
+  isNew?: boolean;
+  warn?: string;
+  qty: number;
+  unit: string;
+  done: boolean;
+  tickLabel: string;
+  /** no handler = nothing to do for this dish, so no tick */
+  onToggle?: () => void;
+  children?: React.ReactNode;
+}> = ({ photo, title, isNew, warn, qty, unit, done, tickLabel, onToggle, children }) => (
+  <article className={`kt-compact ${done ? 'is-done' : ''} ${onToggle ? '' : 'is-enough'}`}>
+    {photo}
+    <div className="kt-compact-text">
+      <h4 className="kt-compact-title">
+        {title} {isNew && <NewTag />}
+      </h4>
+      {children}
+      {warn && <div className="kt-warn-line">⚠ {warn}</div>}
+    </div>
+    <div className="kt-compact-qty">{qty}<small> {unit}</small></div>
+    {onToggle ? (
+      <button type="button" className={`kt-tick kt-tick-only ${done ? 'is-done' : ''}`} onClick={onToggle} aria-pressed={done} aria-label={`${title} — ${tickLabel}`}>
+        <span className="kt-tick-box" aria-hidden="true"><Check size={22} strokeWidth={3.2} /></span>
+      </button>
+    ) : (
+      <span className="kt-tick-only" />
+    )}
+  </article>
+);
+
+/** Marks a dish that was just put on sale and is planned as a trial, not from sales history. */
+export const NewTag: React.FC = () => <span className="kt-new-tag">✨ ახალი · საცდელად</span>;
+
 export const EmptyState: React.FC<{ icon: string; title: string; hint?: string }> = ({ icon, title, hint }) => (
   <div className="kt-empty">
     <div className="kt-empty-icon" aria-hidden="true">{icon}</div>
@@ -86,7 +139,8 @@ export const MONTHS_KA = [
 export const formatDateKa = (d: Date, weekday: string) => `${weekday}, ${d.getDate()} ${MONTHS_KA[d.getMonth()]}`;
 
 /**
- * Dish photo. Hall products load theirs from partner_products (by id); ration dishes pass a static `src`.
+ * Dish photo, the same one the site shows. A dish without a real photo gets its category icon:
+ * LazyProductImage without a `src` would show a stand-in picture of another dish.
  * Tap to enlarge — handy for checking plating on a tablet propped up in the kitchen.
  */
 export const DishPhoto: React.FC<{
@@ -94,25 +148,27 @@ export const DishPhoto: React.FC<{
   src?: string;
   alt: string;
   icon?: string;
-  size?: 'md' | 'lg';
+  size?: 'sm' | 'md' | 'lg';
 }> = ({ productId, src, alt, icon = '🍽️', size = 'md' }) => {
   const { dishImage } = useKitchen();
   const [open, setOpen] = useState(false);
   const image = src || dishImage(productId);
 
-  if (!image && !productId) {
+  if (!image) {
     return <div className={`kt-photo kt-photo-${size} kt-photo-empty`} aria-hidden="true">{icon}</div>;
   }
 
+  const cutout = isCutout(image) ? ' is-cutout' : '';
+
   return (
     <>
-      <button type="button" className={`kt-photo kt-photo-${size}`} onClick={() => setOpen(true)} aria-label={`${alt} — გადიდება`}>
+      <button type="button" className={`kt-photo kt-photo-${size}${cutout}`} onClick={() => setOpen(true)} aria-label={`${alt} — გადიდება`}>
         <LazyProductImage productId={productId || alt} src={image} alt={alt} sizes="160px" />
       </button>
       {open &&
         createPortal(
           <div className="kt-portal kt-lightbox" onClick={() => setOpen(false)} role="dialog" aria-modal="true" aria-label={alt}>
-            <div className="kt-lightbox-frame" onClick={e => e.stopPropagation()}>
+            <div className={`kt-lightbox-frame${cutout}`} onClick={e => e.stopPropagation()}>
               <LazyProductImage productId={productId || alt} src={image} alt={alt} sizes="90vw" />
             </div>
             <div className="kt-lightbox-caption">{alt}</div>

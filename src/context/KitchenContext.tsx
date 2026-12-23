@@ -7,23 +7,31 @@ import { partnerDbService } from '@/services/partnerDbService';
 import { kitchenDbService } from '@/services/kitchenDbService';
 import { computeKitchenPlan, KitchenPlan } from '@/lib/kitchenPlanHelper';
 import { computeRationPlan, RationDayPlan, remainingDays, SentLookup } from '@/lib/rationPlanHelper';
-import { dayKeyOf } from '@/lib/salesForecastHelper';
+import { dayKeyOf, isDishOnSale } from '@/lib/salesForecastHelper';
+import { mergeClients, NO_PENDING, PendingClients } from '@/lib/kitchenClientSync';
+import { dishImage as sitePhoto } from '@/data/dishPhotos';
 import { useRationDishes } from '@/lib/rationDishesService';
 import { checkId, KitchenCheck, KitchenClient } from '@/types/kitchen';
 import { PartnerWriteOff } from '@/types/partner';
 
 const LS_CHECKS = 'fitfood_kitchen_checks_v1';
 const LS_CLIENTS = 'fitfood_kitchen_clients_v1';
+const LS_CLIENTS_PENDING = 'fitfood_kitchen_clients_pending_v1';
+const LS_VIEW = 'fitfood_kitchen_view_v1';
 const CHECK_HISTORY_DAYS = 120; // client "days left" is derived from past "sent" ticks
 const REFRESH_MS = 60_000;
 
 export type SyncMode = 'loading' | 'cloud' | 'local';
 export type DayOffset = 0 | 1 | 2;
+/** Dishes as compact lines or as large cards. */
+export type KitchenViewMode = 'list' | 'cards';
 
 interface KitchenContextType {
   now: Date;
   offset: DayOffset;
   setOffset: (o: DayOffset) => void;
+  view: KitchenViewMode;
+  setView: (v: KitchenViewMode) => void;
   plan: KitchenPlan;
   ration: RationDayPlan;
   syncMode: SyncMode;
@@ -38,7 +46,7 @@ interface KitchenContextType {
   saveClient: (c: Omit<KitchenClient, 'id' | 'createdAt'> & { id?: string }) => void;
   deleteClient: (id: string) => void;
   clientRemainingDays: (c: KitchenClient) => number;
-  /** photo of a hall product (partner_products.image), by product id */
+  /** the photo the site shows for this dish, by product id; undefined when there is no real one */
   dishImage: (productId?: string) => string | undefined;
 }
 
@@ -61,6 +69,14 @@ function writeLocal(key: string, value: unknown) {
   }
 }
 
+/** Remember (or forget, with null) that this device's change to a client still has to reach the cloud. */
+function setPending(id: string, change: 'saved' | 'deleted' | null) {
+  const p = readLocal<PendingClients>(LS_CLIENTS_PENDING, NO_PENDING);
+  const next = { saved: p.saved.filter(x => x !== id), deleted: p.deleted.filter(x => x !== id) };
+  if (change) next[change].push(id);
+  writeLocal(LS_CLIENTS_PENDING, next);
+}
+
 export const KitchenProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { sales, points, dishes, preorders, stocks } = useAdmin();
 
@@ -68,6 +84,7 @@ export const KitchenProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const { dishes: siteDishes } = useRationDishes();
   const [now, setNow] = useState<Date>(() => new Date());
   const [offset, setOffset] = useState<DayOffset>(1);
+  const [view, setViewState] = useState<KitchenViewMode>('list');
   const [writeOffs, setWriteOffs] = useState<PartnerWriteOff[]>([]);
   const [checks, setChecks] = useState<Record<string, KitchenCheck>>({});
   const [clients, setClients] = useState<KitchenClient[]>([]);
@@ -78,6 +95,13 @@ export const KitchenProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const clientsRef = useRef(clients);
   checksRef.current = checks;
   clientsRef.current = clients;
+
+  // The choice is kept per device; read after mount so the server and the first render agree.
+  useEffect(() => setViewState(readLocal<KitchenViewMode>(LS_VIEW, 'list')), []);
+  const setView = useCallback((v: KitchenViewMode) => {
+    setViewState(v);
+    writeLocal(LS_VIEW, v);
+  }, []);
 
   // Keep "now" fresh so the plan follows the clock (sales so far today, share of the day elapsed).
   useEffect(() => {
@@ -98,11 +122,9 @@ export const KitchenProvider: React.FC<{ children: React.ReactNode }> = ({ child
     if (remoteWriteOffs) setWriteOffs(remoteWriteOffs);
 
     if (remoteChecks && remoteClients) {
-      // Anything ticked / created while the tables were missing is pushed up once, then the cloud wins.
+      // Anything ticked / changed here that has not reached the cloud is pushed up, then the cloud wins.
       const localChecks = readLocal<Record<string, KitchenCheck>>(LS_CHECKS, {});
-      const localClients = readLocal<KitchenClient[]>(LS_CLIENTS, []);
       const remoteCheckIds = new Set(remoteChecks.map(c => checkId(c.planDate, c.ref)));
-      const remoteClientIds = new Set(remoteClients.map(c => c.id));
 
       const pushes: Promise<boolean>[] = [];
       const mergedChecks = new Map<string, KitchenCheck>(remoteChecks.map(c => [checkId(c.planDate, c.ref), c]));
@@ -114,19 +136,27 @@ export const KitchenProvider: React.FC<{ children: React.ReactNode }> = ({ child
           pushes.push(kitchenDbService.setCheck(c));
         }
       });
-      const mergedClients = [...remoteClients];
-      localClients.forEach(c => {
-        if (!remoteClientIds.has(c.id)) {
-          mergedClients.push(c);
-          pushes.push(kitchenDbService.upsertClient(c));
-        }
-      });
+      const merged = mergeClients(
+        remoteClients,
+        readLocal<KitchenClient[]>(LS_CLIENTS, []),
+        readLocal<PendingClients>(LS_CLIENTS_PENDING, NO_PENDING)
+      );
+      writeLocal(LS_CLIENTS_PENDING, merged.pending);
+      merged.toDelete.forEach(id => pushes.push(kitchenDbService.deleteClient(id)));
+      merged.toSave.forEach(c =>
+        pushes.push(
+          kitchenDbService.upsertClient(c).then(ok => {
+            if (ok) setPending(c.id, null);
+            return ok;
+          })
+        )
+      );
 
       const checkMap = Object.fromEntries(mergedChecks.entries());
       setChecks(checkMap);
-      setClients(mergedClients);
+      setClients(merged.clients);
       writeLocal(LS_CHECKS, checkMap);
-      writeLocal(LS_CLIENTS, mergedClients);
+      writeLocal(LS_CLIENTS, merged.clients);
       setSyncMode('cloud');
       Promise.all(pushes).catch(() => undefined);
     } else {
@@ -190,9 +220,17 @@ export const KitchenProvider: React.FC<{ children: React.ReactNode }> = ({ child
     return { count: id => counts[id] || 0, on: (id, dateKey) => onDay.has(`${id}|${dateKey}`) };
   }, [checks]);
 
+  // siteDishes is read once when the page opens; the admin list is live, so a dish taken off the site
+  // during the day leaves the rations without reloading the tablet.
+  const rationMenu = useMemo(() => {
+    if (dishes.length === 0) return siteDishes;
+    const onSite = new Set(dishes.filter(d => isDishOnSale(d, 'site')).map(d => d.id));
+    return siteDishes.filter(d => onSite.has(d.id));
+  }, [siteDishes, dishes]);
+
   const ration = useMemo(
-    () => computeRationPlan(clients, siteDishes, targetDate, now, sentLookup),
-    [clients, siteDishes, targetDate, now, sentLookup]
+    () => computeRationPlan(clients, rationMenu, targetDate, now, sentLookup),
+    [clients, rationMenu, targetDate, now, sentLookup]
   );
 
   // ---- ticks ----
@@ -246,8 +284,10 @@ export const KitchenProvider: React.FC<{ children: React.ReactNode }> = ({ child
     clientsRef.current = next;
     setClients(next);
     writeLocal(LS_CLIENTS, next);
+    setPending(full.id, 'saved');
     kitchenDbService.upsertClient(full).then(ok => {
-      if (!ok) setSyncMode('local');
+      if (ok) setPending(full.id, null);
+      else setSyncMode('local');
     });
   }, []);
 
@@ -256,6 +296,7 @@ export const KitchenProvider: React.FC<{ children: React.ReactNode }> = ({ child
     clientsRef.current = next;
     setClients(next);
     writeLocal(LS_CLIENTS, next);
+    setPending(id, 'deleted'); // cleared by load() once the cloud no longer returns the client
     kitchenDbService.deleteClient(id).then(ok => {
       if (!ok) setSyncMode('local');
     });
@@ -264,7 +305,8 @@ export const KitchenProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const imageById = useMemo(() => {
     const m = new Map<string, string>();
     dishes.forEach(d => {
-      if (d.id && d.image) m.set(d.id, d.image);
+      const photo = sitePhoto(d.id, d.image);
+      if (photo) m.set(d.id, photo);
     });
     return m;
   }, [dishes]);
@@ -283,6 +325,8 @@ export const KitchenProvider: React.FC<{ children: React.ReactNode }> = ({ child
         now,
         offset,
         setOffset,
+        view,
+        setView,
         plan,
         ration,
         syncMode,

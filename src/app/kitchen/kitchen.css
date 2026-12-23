@@ -374,6 +374,32 @@
 
 .kt-warn-line { font-size: 14px; font-weight: 700; color: var(--kt-warn); }
 
+/* ---------- Compact list ---------- */
+
+.kt-view-toggle { display: inline-flex; padding: 4px; border-radius: 999px; background: var(--kt-surface); border: 1px solid var(--kt-border); }
+.kt-view-toggle button {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 16px; border-radius: 999px;
+  border: 0; background: transparent; color: var(--kt-muted); font-weight: 700; white-space: nowrap;
+}
+.kt-view-toggle button.is-active { background: var(--kt-surface-3); color: var(--kt-text); }
+
+.kt-lines { display: flex; flex-direction: column; border-radius: var(--kt-radius); background: var(--kt-surface); border: 1px solid var(--kt-border); overflow: hidden; }
+.kt-compact { display: flex; align-items: center; gap: 14px; padding: 8px 10px 8px 14px; }
+.kt-compact + .kt-compact { border-top: 1px solid var(--kt-border); }
+.kt-compact.is-done { background: rgba(52, 211, 153, 0.06); }
+.kt-compact.is-done .kt-photo, .kt-compact.is-done .kt-compact-text, .kt-compact.is-enough > * { opacity: 0.6; }
+.kt-compact-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.kt-compact-title { margin: 0; font-size: 17px; font-weight: 700; line-height: 1.3; }
+.kt-compact-meta { font-size: 14px; color: var(--kt-muted); }
+.kt-compact-meta b { color: var(--kt-text); }
+.kt-compact .kt-new-tag { padding: 2px 8px; font-size: 12px; vertical-align: 1px; }
+.kt-compact .kt-hall-chip { padding: 2px 8px; font-size: 13px; }
+.kt-compact .kt-hall-chip b { font-size: 14px; }
+.kt-compact-qty { font-family: var(--font-heading); font-size: 32px; font-weight: 900; line-height: 1; color: var(--kt-accent); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.kt-compact-qty small { font-size: 13px; font-weight: 700; color: var(--kt-muted); }
+.kt-compact.is-done .kt-compact-qty { color: var(--kt-done); }
+.kt-compact.is-enough .kt-compact-qty { color: var(--kt-muted); }
+
 /* ---------- Tick button ---------- */
 
 .kt-tick {
@@ -397,6 +423,8 @@
   border: 2px solid var(--kt-muted); color: transparent; transition: all 0.18s;
 }
 .kt-tick.is-done { background: rgba(52, 211, 153, 0.14); border-color: var(--kt-done); color: var(--kt-done); }
+.kt-tick-only { flex-shrink: 0; justify-content: center; width: 60px; min-height: 60px; padding: 0; border: 0; background: transparent; }
+.kt-tick.is-done.kt-tick-only { background: transparent; }
 .kt-tick.is-done .kt-tick-box { background: var(--kt-done); border-color: var(--kt-done); color: #04130d; }
 
 /* ---------- Client cards ---------- */
@@ -474,6 +502,10 @@
 .kt-row-name { flex: 1; min-width: 0; font-size: 19px; font-weight: 700; line-height: 1.3; align-self: center; }
 .kt-row-head { align-items: center; }
 .kt-trend { font-size: 13px; font-weight: 800; padding: 4px 10px; border-radius: 10px; white-space: nowrap; }
+.kt-new-tag {
+  display: inline-block; width: fit-content; padding: 4px 10px; border-radius: 10px; font-size: 13px; font-weight: 800; white-space: nowrap;
+  background: rgba(96, 165, 250, 0.15); color: var(--kt-info);
+}
 .kt-trend.up { background: rgba(52, 211, 153, 0.15); color: var(--kt-done); }
 .kt-trend.down { background: rgba(248, 113, 113, 0.15); color: var(--kt-danger); }
 
@@ -598,9 +630,12 @@
   overflow: hidden;
   font-size: 30px;
 }
+.kt-photo-sm { width: 56px; height: 56px; border-radius: 12px; font-size: 24px; }
 .kt-photo-md { width: 88px; height: 88px; }
 .kt-photo-lg { width: 120px; height: 120px; }
 .kt-photo-empty { cursor: default; }
+/* studio cut-outs of the whole tray: never cropped (the inline style says cover) */
+.is-cutout img { object-fit: contain !important; padding: 5%; }
 .kt-photo:active { transform: scale(0.97); }
 .kt-card.is-done .kt-photo, .kt-row.is-done .kt-photo { filter: grayscale(0.6); }
 
