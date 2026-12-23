@@ -1,7 +1,8 @@
 // Types for the kitchen tablet workstation (/kitchen)
 
 export type KitchenDeliverySlot = 'morning' | 'comfort' | 'evening';
-export type KitchenClientStatus = 'active' | 'paused' | 'completed';
+/** 'unpaid' = a site order that is not paid yet: kept out of the kitchen's plan and lists until it is. */
+export type KitchenClientStatus = 'active' | 'paused' | 'completed' | 'unpaid';
 
 /** A client's ration subscription card, as shown to the kitchen / couriers. */
 export interface KitchenClient {
