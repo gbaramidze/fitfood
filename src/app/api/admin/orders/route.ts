@@ -1,0 +1,70 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { denyUnlessAdmin } from '@/lib/admin/auth';
+import { getServiceSupabase } from '@/lib/serverSupabase';
+import { TEST_PREFIX } from '@/lib/orderServer';
+
+export const dynamic = 'force-dynamic';
+
+const FIELDS =
+  'id,customer_name,phone,address,zone,program_id,program_title,calories,days,start_date,delivery_slot,stop_list,swaps,comment,subtotal,delivery_fee,total,payment_method,payment_status,payment_code,pay_point_id,paid_at,paid_amount,status,language,created_at';
+const STATUSES = ['new', 'confirmed', 'active', 'completed', 'cancelled'];
+
+/** Site orders hold names, phones and addresses, so they are read only here, on the server, for a signed-in admin. */
+export async function GET() {
+  const denied = await denyUnlessAdmin();
+  if (denied) return denied;
+  const db = getServiceSupabase();
+  if (!db) return NextResponse.json({ error: 'not_configured' }, { status: 503 });
+
+  const rows: unknown[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await db
+      .from('site_orders')
+      .select(FIELDS)
+      .not('id', 'like', `${TEST_PREFIX}%`)
+      .order('created_at', { ascending: false })
+      .order('id')
+      .range(from, from + 999);
+    if (error) {
+      console.error('admin orders read failed:', error.message);
+      return NextResponse.json({ error: 'db' }, { status: 502 });
+    }
+    rows.push(...data);
+    if (data.length < 1000) break;
+  }
+  return NextResponse.json({ orders: rows }, { headers: { 'Cache-Control': 'no-store' } });
+}
+
+/** { id, status } moves an order on; { id, paid: true } records a transfer or a payment at the gym. */
+export async function PATCH(req: NextRequest) {
+  const denied = await denyUnlessAdmin();
+  if (denied) return denied;
+  const db = getServiceSupabase();
+  if (!db) return NextResponse.json({ error: 'not_configured' }, { status: 503 });
+
+  const b = await req.json().catch(() => null);
+  const id = typeof b?.id === 'string' ? b.id : '';
+  if (!id) return NextResponse.json({ error: 'bad_request' }, { status: 400 });
+
+  if (b.paid === true) {
+    const { data: order, error } = await db.from('site_orders').select('payment_method,payment_status,total,status').eq('id', id).maybeSingle();
+    if (error) return NextResponse.json({ error: 'db' }, { status: 502 });
+    if (!order) return NextResponse.json({ error: 'not_found' }, { status: 404 });
+    // card payments are confirmed by the bank only
+    if (order.payment_method === 'online' || order.payment_status === 'paid') return NextResponse.json({ error: 'not_allowed' }, { status: 409 });
+    const { data, error: e2 } = await db
+      .from('site_orders')
+      .update({ payment_status: 'paid', paid_at: new Date().toISOString(), paid_amount: order.total, ...(order.status === 'new' ? { status: 'confirmed' } : {}) })
+      .eq('id', id)
+      .select(FIELDS)
+      .single();
+    if (e2) return NextResponse.json({ error: 'db' }, { status: 502 });
+    return NextResponse.json({ order: data });
+  }
+
+  if (!STATUSES.includes(b.status)) return NextResponse.json({ error: 'bad_request' }, { status: 400 });
+  const { data, error } = await db.from('site_orders').update({ status: b.status }).eq('id', id).select(FIELDS).maybeSingle();
+  if (error) return NextResponse.json({ error: 'db' }, { status: 502 });
+  if (!data) return NextResponse.json({ error: 'not_found' }, { status: 404 });
+  return NextResponse.json({ order: data });
+}

@@ -1,0 +1,64 @@
+import type { AdminDish } from '@/types/admin';
+import type { PartnerPoint } from '@/types/partner';
+
+/**
+ * What is on the counters now and whether it will last through tomorrow.
+ * Drinks are kept apart: their stock is a round number typed in once (thousands of cups), not a count.
+ */
+export type StockState = 'stopped' | 'out' | 'low' | 'ok';
+
+export interface StockCell {
+  pointId: string;
+  stock: number;
+  /** still expected to sell today plus tomorrow, in portions */
+  need: number;
+  state: StockState;
+}
+
+export interface StockRow {
+  dish: AdminDish;
+  cells: StockCell[];
+  total: number;
+  need: number;
+  /** the worst state among the halls */
+  state: StockState;
+  /** halls where the dish is finished */
+  missing: string[];
+}
+
+const RANK: Record<StockState, number> = { stopped: 4, out: 3, low: 2, ok: 1 };
+
+export interface AvailabilityInput {
+  dishes: AdminDish[];
+  points: PartnerPoint[];
+  stocks: Record<string, Record<string, number>>;
+  /** point → product → portions needed from now until tomorrow evening */
+  need: Record<string, Record<string, number>>;
+}
+
+export const isPosDish = (d: AdminDish) => !d.targetChannels?.length || d.targetChannels.includes('pos');
+
+export function buildAvailability({ dishes, points, stocks, need }: AvailabilityInput): StockRow[] {
+  const halls = points.filter(p => p.status === 'active');
+  return dishes
+    .filter(d => d.category !== 'drinks')
+    .filter(d => isPosDish(d) || halls.some(p => (stocks[p.id]?.[d.id] || 0) > 0))
+    .map(dish => {
+      const cells = halls.map(p => {
+        const stock = Math.max(0, Number(stocks[p.id]?.[dish.id]) || 0);
+        const wanted = need[p.id]?.[dish.id] || 0;
+        const state: StockState = dish.stopped ? 'stopped' : stock === 0 ? 'out' : stock < wanted ? 'low' : 'ok';
+        return { pointId: p.id, stock, need: wanted, state };
+      });
+      const state = cells.reduce<StockState>((worst, c) => (RANK[c.state] > RANK[worst] ? c.state : worst), dish.stopped ? 'stopped' : 'ok');
+      return {
+        dish,
+        cells,
+        total: cells.reduce((a, c) => a + c.stock, 0),
+        need: cells.reduce((a, c) => a + c.need, 0),
+        state,
+        missing: cells.filter(c => c.state === 'out').map(c => c.pointId),
+      };
+    })
+    .sort((a, b) => b.need - a.need || b.total - a.total || a.dish.name.ka.localeCompare(b.dish.name.ka));
+}
