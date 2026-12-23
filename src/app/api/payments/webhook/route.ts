@@ -22,14 +22,21 @@ export async function POST(req: NextRequest) {
   const db = getServiceSupabase();
   if (!db) return NextResponse.json({ error: 'not_configured' }, { status: 503 });
 
-  const { data: order } = await db
+  const { data: order, error } = await db
     .from('site_orders')
     .select('payment_status,payment_log,customer_name,total')
     .eq('id', orderId)
     .maybeSingle();
-  if (!order) return NextResponse.json({ error: 'not_found' }, { status: 404 });
+  if (error) return NextResponse.json({ error: 'db' }, { status: 502 }); // Flitt will call again
 
   const { paid, failed, status } = readStatus(body);
+  if (!order) {
+    // deleted in the admin panel while the client was paying: the money is there, so the team must know
+    if (!paid || isTestOrder(orderId)) return NextResponse.json({ error: 'not_found' }, { status: 404 });
+    const told = await sendTelegramMessage(`⚠️ Пришла оплата ${Number(body.amount) / 100} ${String(body.currency)} за заказ ${orderId}, которого нет в базе: возможно, его удалили в админке. Найдите платёж в кабинете Flitt и свяжитесь с клиентом.`).catch(() => ({ success: false }));
+    return told.success ? NextResponse.json({ ok: true }) : NextResponse.json({ error: 'not_found' }, { status: 404 });
+  }
+
   const amountOk = Number(body.amount) === Math.round(Number(order.total) * 100) && String(body.currency) === 'GEL';
   const log = [...(Array.isArray(order.payment_log) ? order.payment_log : []), { at: new Date().toISOString(), status, amountOk, body }].slice(-20);
 

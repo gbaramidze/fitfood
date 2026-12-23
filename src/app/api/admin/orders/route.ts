@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { denyUnlessAdmin } from '@/lib/admin/auth';
+import { FINISHED, readOrderIds } from '@/lib/admin/orders';
 import { getServiceSupabase } from '@/lib/serverSupabase';
 import { TEST_PREFIX } from '@/lib/orderServer';
 
@@ -67,4 +68,23 @@ export async function PATCH(req: NextRequest) {
   if (error) return NextResponse.json({ error: 'db' }, { status: 502 });
   if (!data) return NextResponse.json({ error: 'not_found' }, { status: 404 });
   return NextResponse.json({ order: data });
+}
+
+/** { ids } deletes orders for good. Answers with the ids that are gone: paid orders still in work are left alone. */
+export async function DELETE(req: NextRequest) {
+  const denied = await denyUnlessAdmin();
+  if (denied) return denied;
+  const db = getServiceSupabase();
+  if (!db) return NextResponse.json({ error: 'not_configured' }, { status: 503 });
+
+  const ids = readOrderIds((await req.json().catch(() => null))?.ids);
+  if (!ids) return NextResponse.json({ error: 'bad_request' }, { status: 400 });
+
+  // the rule of canDeleteOrder, checked by the database at the moment of deletion
+  const { data, error } = await db.from('site_orders').delete().in('id', ids).or(`payment_status.neq.paid,status.in.(${FINISHED.join(',')})`).select('id');
+  if (error) {
+    console.error('admin orders delete failed:', error.message);
+    return NextResponse.json({ error: 'db' }, { status: 502 });
+  }
+  return NextResponse.json({ deleted: data.map(o => o.id) });
 }

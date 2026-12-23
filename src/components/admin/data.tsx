@@ -127,6 +127,8 @@ interface SiteOrders {
   state: 'loading' | 'ready' | 'error' | 'not_configured';
   reload: () => Promise<void>;
   change: (id: string, patch: { status: string } | { paid: true }) => Promise<boolean>;
+  /** Deletes for good. True when every one of them is gone. */
+  remove: (ids: string[]) => Promise<boolean>;
 }
 const SiteOrdersContext = createContext<SiteOrders | null>(null);
 
@@ -164,7 +166,17 @@ export const SiteOrdersProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     return true;
   }, []);
 
-  const value = useMemo(() => ({ orders, state, reload, change }), [orders, state, reload, change]);
+  const remove = useCallback<SiteOrders['remove']>(async ids => {
+    const r = await fetch('/api/admin/orders', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids }) }).catch(() => null);
+    if (!r?.ok) return false;
+    const gone = new Set<string>((await r.json()).deleted);
+    setOrders(prev => prev.filter(o => !gone.has(o.id)));
+    if (ids.every(id => gone.has(id))) return true;
+    await reload(); // something was paid or deleted elsewhere in the meantime
+    return false;
+  }, [reload]);
+
+  const value = useMemo(() => ({ orders, state, reload, change, remove }), [orders, state, reload, change, remove]);
   return <SiteOrdersContext.Provider value={value}>{children}</SiteOrdersContext.Provider>;
 };
 

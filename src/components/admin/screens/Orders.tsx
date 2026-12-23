@@ -3,7 +3,8 @@
 import React, { useMemo, useState } from 'react';
 import { useAdmin } from '@/context/AdminContext';
 import { SLOTS } from '@/components/order/orderData';
-import { ORDER_PAY_METHOD, ORDER_PAY_STATUS, ORDER_STATUS, dayName, exact, num, pick, timeName } from '@/lib/admin/labels';
+import { ORDER_PAY_METHOD, ORDER_PAY_STATUS, ORDER_STATUS, dayName, exact, num, pick, plural, timeName } from '@/lib/admin/labels';
+import { FINISHED, canDeleteOrder } from '@/lib/admin/orders';
 import { useNames, useSiteOrders, type SiteOrder } from '../data';
 import { Badge, Btn, Card, Empty, Modal, Note, Page, SearchBox, Seg, Stat, Table, useFeedback, useSave, useT, type Col, type Tone } from '../ui';
 
@@ -27,7 +28,7 @@ const OrderComment: React.FC<{ text: string }> = ({ text }) => {
 };
 
 export const OrdersScreen: React.FC = () => {
-  const { orders, state, reload, change } = useSiteOrders();
+  const { orders, state, reload, change, remove } = useSiteOrders();
   const { setActiveTab } = useAdmin();
   const { hallName } = useNames();
   const { t, lang } = useT();
@@ -71,6 +72,27 @@ export const OrdersScreen: React.FC = () => {
       await save(() => change(o.id, { paid: true }), t('Оплата отмечена', 'გადახდა მონიშნულია'));
     }
   };
+  const drop = async (o: SiteOrder) => {
+    const paidNow = o.payment_status === 'paid';
+    const paying = o.payment_method === 'online' && o.payment_status === 'pending';
+    const text = [
+      t('Вернуть его будет нельзя. Он пропадёт и из личного кабинета клиента.', 'დაბრუნება შეუძლებელი იქნება. შეკვეთა კლიენტის პირადი კაბინეტიდანაც გაქრება.'),
+      paidNow && t(`Заказ оплачен (${exact(Number(o.paid_amount ?? o.total))}): запись об оплате тоже удалится, а деньги клиенту сами не вернутся.`, `შეკვეთა გადახდილია (${exact(Number(o.paid_amount ?? o.total))}): გადახდის ჩანაწერიც წაიშლება, თანხა კი კლიენტს ავტომატურად არ დაუბრუნდება.`),
+      paying && t('Клиент открыл оплату картой и мог ещё не закончить.', 'კლიენტმა ბარათით გადახდა გახსნა და შესაძლოა ჯერ არ დაუსრულებია.'),
+    ].filter(Boolean).join(' ');
+    if (await ask({ title: t(`Удалить заказ ${o.id} навсегда?`, `წავშალოთ შეკვეთა ${o.id} სამუდამოდ?`), text, yes: t('Удалить навсегда', 'სამუდამოდ წაშლა'), danger: true })) {
+      await save(() => remove([o.id]), t(`Заказ ${o.id} удалён`, `შეკვეთა ${o.id} წაიშალა`), t('Заказ не удалён. Проверьте интернет и повторите.', 'შეკვეთა არ წაიშალა. შეამოწმეთ ინტერნეტი და სცადეთ თავიდან.'));
+    }
+  };
+  // paid ones are left out: each of them is a payment to look at, so they are deleted one by one
+  const junk = status === 'cancelled' ? shown.filter(o => o.status === 'cancelled' && o.payment_status !== 'paid').slice(0, 200) : [];
+  const dropJunk = async () => {
+    const ids = junk.map(o => o.id);
+    const n = `${ids.length} ${plural(ids.length, 'заказ', 'заказа', 'заказов')}`;
+    if (await ask({ title: t(`Удалить ${n} навсегда?`, `წავშალოთ ${ids.length} შეკვეთა სამუდამოდ?`), text: t(`Вернуть их будет нельзя: ${ids.join(', ')}. Оплаченные останутся в списке.`, `დაბრუნება შეუძლებელი იქნება: ${ids.join(', ')}. გადახდილები სიაში დარჩება.`), yes: t('Удалить навсегда', 'სამუდამოდ წაშლა'), danger: true })) {
+      await save(() => remove(ids), t(`Удалено: ${n}`, `წაიშალა ${ids.length} შეკვეთა`), t('Удалились не все заказы. Проверьте список и повторите.', 'ყველა შეკვეთა არ წაიშალა. შეამოწმეთ სია და სცადეთ თავიდან.'));
+    }
+  };
   const slot = (o: SiteOrder) => SLOTS.find(s => s.id === o.delivery_slot)?.time || o.delivery_slot || '';
 
   return (
@@ -88,6 +110,7 @@ export const OrdersScreen: React.FC = () => {
           <div className="ad-card-head"><div className="ad-tools">
             <Seg label={t('Состояние', 'სტატუსი')} value={status} onChange={setStatus} options={[{ id: 'all', label: t('Все', 'ყველა'), count: orders.length }, ...Object.keys(ORDER_STATUS).map(id => ({ id, label: pick(ORDER_STATUS, id, lang), count: orders.filter(o => o.status === id).length }))]} />
             <SearchBox value={query} onChange={setQuery} placeholder={t('Имя, телефон или номер', 'სახელი, ტელეფონი ან ნომერი')} />
+            {junk.length > 0 && <Btn kind="danger" busy={busy} onClick={dropJunk}>{t(`Удалить неоплаченные: ${junk.length}`, `გადაუხდელების წაშლა: ${junk.length}`)}</Btn>}
           </div></div>
           <Table cards label={t('Заказы сайта', 'საიტის შეკვეთები')} cols={cols} rows={shown} rowKey={o => o.id} onRow={o => setOpenId(o.id)} rowLabel={o => t(`Открыть заказ ${o.id}`, `შეკვეთის გახსნა ${o.id}`)}
             empty={orders.length === 0 ? <Empty title={t('Заказов с сайта пока нет', 'საიტიდან შეკვეთები ჯერ არ არის')} text={t('Как только клиент оформит рацион, заказ появится здесь.', 'როგორც კი კლიენტი რაციონს შეუკვეთავს, შეკვეთა აქ გამოჩნდება.')} /> : <Empty title={t('Таких заказов нет', 'ასეთი შეკვეთა არ არის')} action={<Btn onClick={() => { setStatus('all'); setQuery(''); }}>{t('Показать все', 'ყველას ჩვენება')}</Btn>} />} />
@@ -97,9 +120,9 @@ export const OrdersScreen: React.FC = () => {
       {open && (
         <Modal title={t(`Заказ ${open.id}`, `შეკვეთა ${open.id}`)} sub={timeName(open.created_at, lang)} onClose={() => setOpenId(null)}
           footer={<>
-            {!['cancelled', 'completed'].includes(open.status) && <Btn kind="danger" disabled={busy} onClick={() => cancel(open)}>{t('Отменить заказ', 'შეკვეთის გაუქმება')}</Btn>}
+            {!FINISHED.includes(open.status) && <Btn kind="danger" disabled={busy} onClick={() => cancel(open)}>{t('Отменить заказ', 'შეკვეთის გაუქმება')}</Btn>}
             {open.payment_status !== 'paid' && open.payment_method !== 'online' && open.status !== 'cancelled' && <Btn disabled={busy} onClick={() => markPaid(open)}>{t('Отметить оплату', 'გადახდის მონიშვნა')}</Btn>}
-            {['cancelled', 'completed'].includes(open.status) && <Btn busy={busy} onClick={() => move(open, 'confirmed')}>{t('Вернуть в работу', 'დაბრუნება სამუშაოში')}</Btn>}
+            {FINISHED.includes(open.status) && <Btn busy={busy} onClick={() => move(open, 'confirmed')}>{t('Вернуть в работу', 'დაბრუნება სამუშაოში')}</Btn>}
             {next[open.status] && <Btn kind="primary" busy={busy} onClick={() => move(open, next[open.status]!.to)}>{next[open.status]!.label}</Btn>}
           </>}>
           <div className="ad-row"><Badge tone={TONE[open.status] || 'calm'}>{pick(ORDER_STATUS, open.status, lang)}</Badge>{payment(open)}</div>
@@ -116,7 +139,11 @@ export const OrdersScreen: React.FC = () => {
             <div><dt>{t('Доставка', 'მიწოდება')}</dt><dd>{Number(open.delivery_fee) ? exact(Number(open.delivery_fee)) : t('бесплатно', 'უფასო')}</dd></div>
             <div className="total"><dt>{t('Сумма', 'თანხა')}</dt><dd>{exact(Number(open.total))}</dd></div>
           </dl>
-          <Btn onClick={() => setActiveTab('clients')}>{t('Открыть клиентов', 'კლიენტების გახსნა')}</Btn>
+          <div className="ad-row">
+            <Btn onClick={() => setActiveTab('clients')}>{t('Открыть клиентов', 'კლიენტების გახსნა')}</Btn>
+            {canDeleteOrder(open) && <Btn kind="danger" disabled={busy} onClick={() => drop(open)}>{t('Удалить заказ', 'შეკვეთის წაშლა')}</Btn>}
+          </div>
+          {!canDeleteOrder(open) && <span className="ad-sub">{t('Оплаченный заказ можно удалить, когда он завершён или отменён.', 'გადახდილი შეკვეთის წაშლა შეიძლება დასრულების ან გაუქმების შემდეგ.')}</span>}
         </Modal>
       )}
     </Page>

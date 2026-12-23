@@ -23,6 +23,7 @@ export const PRICE_SNACK = 8;
 export const DISCOUNT: Record<number, number> = { 2: 0, 7: 0.05, 14: 0.08, 30: 0.12 };
 export const COST_MAIN_LOADED = 13;
 export const COST_SNACK_LOADED = 5.5;
+const COST_MAIN_FOOD = 6;
 
 /** Mains are always breakfast + lunch + dinner; every meal above 3 is a snack, salad or dessert. */
 const split = (meals: number) => {
@@ -45,6 +46,9 @@ export function dayCost(meals: number) {
   const { mains, snacks } = split(meals);
   return mains * COST_MAIN_LOADED + snacks * COST_SNACK_LOADED;
 }
+
+/** The salaries part of a day's cost: it is counted on the main dishes only. */
+export const kitchenWork = (meals: number) => split(meals).mains * (COST_MAIN_LOADED - COST_MAIN_FOOD);
 
 /** Price per day in GEL for a ration of `days` days (discount included). */
 const perDay = (meals: number, kcal: number, days: number) => {
