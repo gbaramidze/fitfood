@@ -15,6 +15,7 @@ const STATUS_LABEL: Record<KitchenClientStatus, string> = {
   active: 'აქტიური',
   paused: 'პაუზა',
   completed: 'დასრულებული',
+  unpaid: 'გადაუხდელი',
 };
 
 const CALORIE_PRESETS = [1200, 1500, 1800, 2000, 2500];
@@ -47,7 +48,8 @@ export const ClientsView: React.FC = () => {
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return clients.filter(c => {
-      if (status !== 'all' && c.status !== status) return false;
+      // unpaid site orders are shown only under their own chip
+      if (status === 'all' ? c.status === 'unpaid' : c.status !== status) return false;
       if (!q) return true;
       return (
         c.clientName.toLowerCase().includes(q) ||
@@ -59,10 +61,11 @@ export const ClientsView: React.FC = () => {
 
   const counts = useMemo(
     () => ({
-      all: clients.length,
+      all: clients.filter(c => c.status !== 'unpaid').length,
       active: clients.filter(c => c.status === 'active').length,
       paused: clients.filter(c => c.status === 'paused').length,
       completed: clients.filter(c => c.status === 'completed').length,
+      unpaid: clients.filter(c => c.status === 'unpaid').length,
     }),
     [clients]
   );
@@ -86,7 +89,7 @@ export const ClientsView: React.FC = () => {
       </div>
 
       <div className="kt-chips" role="tablist" aria-label="სტატუსი" {...{ [NO_SWIPE_ATTR]: '' }}>
-        {(['active', 'paused', 'completed', 'all'] as const).map(s => (
+        {(['active', 'paused', 'completed', 'all', 'unpaid'] as const).filter(s => s !== 'unpaid' || counts.unpaid > 0 || status === 'unpaid').map(s => (
           <button
             key={s}
             type="button"
@@ -109,8 +112,8 @@ export const ClientsView: React.FC = () => {
       {filtered.length === 0 && (
         <EmptyState
           icon="👤"
-          title={clients.length === 0 ? 'კლიენტის ბარათები ჯერ არ არის' : 'ამ ფილტრით ვერაფერი მოიძებნა'}
-          hint={clients.length === 0 ? 'დააჭირეთ „ახალი კლიენტი“ — მისი რაციონი ავტომატურად გამოჩნდება მომზადების გეგმაში' : undefined}
+          title={counts.all === 0 && status !== 'unpaid' ? 'კლიენტის ბარათები ჯერ არ არის' : 'ამ ფილტრით ვერაფერი მოიძებნა'}
+          hint={counts.all === 0 && status !== 'unpaid' ? 'დააჭირეთ „ახალი კლიენტი“ — მისი რაციონი ავტომატურად გამოჩნდება მომზადების გეგმაში' : undefined}
         />
       )}
 
@@ -132,6 +135,7 @@ export const ClientsView: React.FC = () => {
               </div>
               <div className="kt-client-program">
                 {c.programTitle} · <b>{c.calories} კკალ</b>
+                {c.status === 'unpaid' && <> · {c.id}</>}
               </div>
               <div className="kt-client-lines">
                 <span className="kt-line"><Phone size={16} aria-hidden="true" /> {c.phone || '—'}</span>
@@ -314,9 +318,9 @@ const ClientSheet: React.FC<{
           <div className="kt-field kt-field-wide">
             <span>სტატუსი</span>
             <div className="kt-seg kt-seg-3" {...{ [NO_SWIPE_ATTR]: '' }}>
-              {(['active', 'paused', 'completed'] as const).map(s => (
+              {(draft.status === 'unpaid' ? (['unpaid', 'active'] as const) : (['active', 'paused', 'completed'] as const)).map(s => (
                 <button key={s} type="button" className={d.status === s ? 'is-active' : ''} onClick={() => set('status', s)}>
-                  {STATUS_LABEL[s]}
+                  {draft.status === 'unpaid' && s === 'active' ? 'გადახდილია' : STATUS_LABEL[s]}
                 </button>
               ))}
             </div>

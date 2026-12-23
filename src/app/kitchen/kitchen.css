@@ -450,6 +450,7 @@
 .kt-client-days .kt-progress-track { height: 8px; }
 .kt-status { padding: 4px 10px; border-radius: 10px; font-size: 13px; font-weight: 800; background: var(--kt-surface-3); }
 .kt-status.status-active { background: rgba(52, 211, 153, 0.16); color: var(--kt-done); }
+.kt-status.status-unpaid { background: rgba(248, 113, 113, 0.16); color: var(--kt-danger); }
 .kt-status.status-paused { background: rgba(251, 191, 36, 0.16); color: var(--kt-warn); }
 .kt-client-btn.status-completed { opacity: 0.6; }
 

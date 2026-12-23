@@ -482,7 +482,8 @@ export function OrderExperience() {
       return;
     }
 
-    // Kitchen client card (what the kitchen tablet and couriers work from).
+    // Kitchen client card (what the kitchen tablet and couriers work from). It stays hidden there until the order is
+    // paid: a card payment opens it in /api/payments/webhook, a transfer or cash is marked by hand in /kitchen.
     const notes = [
       `🕗 ${slotLabel}`,
       macroGoal ? formatMacroGoal(macroGoal) : '',
@@ -502,7 +503,7 @@ export function OrderExperience() {
       deliveredDays: 0,
       deliverySlot: 'evening',
       startDate: dayKey(startDate),
-      status: 'active',
+      status: 'unpaid',
       notes: notes || undefined,
       createdAt: new Date().toISOString(),
     };
