@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LoginLimiter, createSession, passwordMatches, verifySession } from '../src/lib/admin/session.ts';
+import { LoginLimiter, createSession, keyMark, passwordFingerprint, passwordMatches, verifySession } from '../src/lib/admin/session.ts';
 
 const S = 'secret-one';
 const NOW = 1_800_000_000_000;
@@ -25,13 +25,16 @@ test('without a configured secret nobody is signed in', () => {
   assert.equal(verifySession(createSession('', NOW), '', NOW), false);
 });
 
-test('passwords', () => {
-  assert.equal(passwordMatches('long enough', 'long enough'), true);
-  assert.equal(passwordMatches('Long enough', 'long enough'), false);
-  assert.equal(passwordMatches('', ''), false);
-  assert.equal(passwordMatches('x', ''), false);
-  assert.equal(passwordMatches(undefined, 'x'), false);
-  assert.equal(passwordMatches({ a: 1 }, 'x'), false);
+test('passwords are checked by a fingerprint that needs the server key', () => {
+  const print = passwordFingerprint('long enough', S);
+  assert.equal(passwordMatches('long enough', print, S), true);
+  assert.equal(passwordMatches(' long enough ', print, S), true); // a space caught when pasting
+  assert.equal(passwordMatches('Long enough', print, S), false);
+  assert.equal(passwordMatches('long enough', print, 'secret-two'), false);
+  assert.equal(passwordMatches('long enough', print, ''), false);
+  assert.equal(passwordMatches('long enough', '', S), false);
+  for (const bad of ['', ' ', undefined, null, { a: 1 }]) assert.equal(passwordMatches(bad, print, S), false);
+  assert.notEqual(keyMark(S), keyMark('secret-two'));
 });
 
 test('five wrong tries lock one address for 15 minutes, not the others', () => {

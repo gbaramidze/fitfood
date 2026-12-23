@@ -21,11 +21,20 @@ export function verifySession(token: string | undefined, secret: string, now = D
   return left > 0 && left <= SESSION_MS;
 }
 
-/** Same time for a right and a wrong guess. An unset password never matches. */
-export function passwordMatches(input: unknown, expected: string): boolean {
-  if (typeof input !== 'string' || !input || !expected) return false;
-  return timingSafeEqual(digest(input), digest(expected));
+/**
+ * What the code keeps instead of the password. The repository can be read by anyone, so the password is mixed with the
+ * server key: without that key the fingerprint cannot be used to guess the password.
+ */
+export const passwordFingerprint = (password: string, serverKey: string) => createHmac('sha256', serverKey).update(`fitfood-admin-password:${password.trim()}`).digest('base64url');
+
+/** Same time for a right and a wrong guess. Nothing matches while the server key is missing. */
+export function passwordMatches(input: unknown, fingerprint: string, serverKey: string): boolean {
+  if (typeof input !== 'string' || !input.trim() || !fingerprint || !serverKey) return false;
+  return timingSafeEqual(digest(passwordFingerprint(input, serverKey)), digest(fingerprint));
 }
+
+/** A few characters that tell whether a server has the key the password was set with. */
+export const keyMark = (serverKey: string) => createHash('sha256').update(`fitfood-admin-key:${serverKey}`).digest('hex').slice(0, 8);
 
 /** Slows down guessing: after MAX_TRIES wrong passwords an address waits. Kept in memory, per server instance. */
 const MAX_TRIES = 5;

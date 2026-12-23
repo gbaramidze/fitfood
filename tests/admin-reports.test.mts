@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildReport, hallHistory, paidPerItem } from '../src/lib/admin/reports.ts';
+import { buildReport, hallHistory, hasFullHistory, paidPerItem, previousReport } from '../src/lib/admin/reports.ts';
 import { buildAvailability } from '../src/lib/admin/availability.ts';
 import { buildXlsx } from '../src/lib/admin/xlsx.ts';
 
@@ -78,7 +78,10 @@ test('availability', () => {
   assert.deepEqual(rows.map(r => r.dish.id).sort(), ['beef', 'nocost', 'stop']); // no drinks, no site-only dishes
   assert.deepEqual(by.beef.cells.map(c => c.state), ['low', 'ok']);
   assert.equal(by.beef.state, 'low');
-  assert.deepEqual(by.nocost.missing, ['p1', 'p2']);
+  assert.equal(by.nocost.state, 'idle'); // not there, but nobody is expected to ask
+  assert.deepEqual(by.nocost.missing, []);
+  const empty = buildAvailability({ dishes: list, points, stocks: {}, need: { p2: { beef: 2 } } }).find(r => r.dish.id === 'beef')!;
+  assert.deepEqual([empty.state, empty.missing], ['out', ['p2']]);
   assert.equal(by.stop.state, 'stopped');
 });
 
@@ -89,4 +92,17 @@ test('xlsx is a zip with every sheet, escaped text and real numbers', () => {
   assert.equal(b.readUInt16LE(b.length - 12), 7);
   assert.ok(s.includes('&lt;&amp;&quot;') && s.includes('<v>1.5</v>') && !s.includes('NaN'));
   assert.ok(s.includes('name="A B"') && s.includes('name="A B 2"'));
+});
+
+test('a running period is compared with the same part of the earlier one', () => {
+  const at = (createdAt: string) => sale({ items: [item('beef', 1, 20)], originalAmount: 20, totalAmount: 20, createdAt });
+  const input = { sales: [at('2026-12-20T06:00:00Z'), at('2026-12-20T15:00:00Z'), at('2026-12-21T06:00:00Z')], writeOffs: [], dishes, points, range: { from: '2026-12-21', to: '2026-12-21' } };
+  assert.equal(previousReport(input, new Date('2026-12-21T10:00:00Z')).revenue, 20); // the evening sale of the day before is not counted yet
+  assert.equal(previousReport(input, new Date('2026-12-23T10:00:00Z')).revenue, 40);
+});
+
+test('no comparison with a time before the first sale', () => {
+  assert.equal(hasFullHistory(sales, { from: '2026-11-01', to: '2026-11-28' }), false);
+  assert.equal(hasFullHistory(sales, { from: '2026-12-20', to: '2026-12-21' }), true);
+  assert.equal(hasFullHistory([], range), false);
 });

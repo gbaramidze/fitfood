@@ -1,21 +1,24 @@
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
-import { verifySession } from '@/lib/admin/session';
+import { ADMIN_KEY_MARK, ADMIN_PASSWORD_FINGERPRINT } from '@/lib/admin/password';
+import { keyMark, passwordMatches, verifySession } from '@/lib/admin/session';
 
-/** Server only. The password lives in ADMIN_PASSWORD on the hosting; without it the admin panel stays closed. */
+/** Server only. The password is set by scripts/set-admin-password.mjs; the panel stays closed when the server key does not fit it. */
 export const ADMIN_COOKIE = 'ff_admin';
-const MIN_PASSWORD_LENGTH = 8;
 
-export function adminPassword(): string {
-  const p = (process.env.ADMIN_PASSWORD || '').trim();
-  return p.length >= MIN_PASSWORD_LENGTH ? p : '';
+const serverKey = () => (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+
+/** 'no_key': SUPABASE_SERVICE_ROLE_KEY is missing. 'other_key': it is not the one the password was set with. */
+export type LoginState = 'ready' | 'no_key' | 'other_key';
+export function loginState(): LoginState {
+  const key = serverKey();
+  return !key ? 'no_key' : keyMark(key) === ADMIN_KEY_MARK ? 'ready' : 'other_key';
 }
 
-/** The service key makes the signature impossible to guess even for a simple password. */
-export const sessionSecret = () => {
-  const p = adminPassword();
-  return p ? `${p}|${process.env.SUPABASE_SERVICE_ROLE_KEY || ''}` : '';
-};
+export const isAdminPassword = (input: unknown) => passwordMatches(input, ADMIN_PASSWORD_FINGERPRINT, serverKey());
+
+/** Changing the password changes the secret too, so every open session ends. */
+export const sessionSecret = () => (loginState() === 'ready' ? `${ADMIN_PASSWORD_FINGERPRINT}|${serverKey()}` : '');
 
 export async function isAdmin(): Promise<boolean> {
   return verifySession((await cookies()).get(ADMIN_COOKIE)?.value, sessionSecret());

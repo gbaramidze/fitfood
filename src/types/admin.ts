@@ -1,6 +1,6 @@
 import { MealType, DayOfWeek } from './index';
 
-export type DishCategory = 'poultry' | 'fish' | 'meat' | 'breakfast' | 'dessert' | 'drinks' | 'soup' | 'salad';
+export type DishCategory = 'poultry' | 'fish' | 'seafood' | 'meat' | 'breakfast' | 'snack' | 'dessert' | 'drinks' | 'soup' | 'salad';
 
 export interface AdminDish {
   id: string;

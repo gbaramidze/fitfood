@@ -1,67 +1,40 @@
 import React from 'react';
-import { supabase, isSupabaseConfigured } from '@/lib/supabaseClient';
-import { AdminClientLayout } from './AdminClientLayout';
-import { AdminDish, AdminExpense, AdminSalary } from '@/types/admin';
-import { PartnerPoint, PartnerSale } from '@/types/partner';
-
+import type { Metadata } from 'next';
+import { AdminLogin } from '@/components/admin/AdminLogin';
+import { isAdmin, loginState } from '@/lib/admin/auth';
+import { mapExpense, mapSalary } from '@/lib/admin/finance';
 import { mapSupabaseProductToAdminDish } from '@/lib/adminDishMapper';
-
+import { getServiceSupabase } from '@/lib/serverSupabase';
+import { isSupabaseConfigured, supabase } from '@/lib/supabaseClient';
 import { partnerDbService } from '@/services/partnerDbService';
+import { AdminClientLayout } from './AdminClientLayout';
+import './admin.css';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
+export const metadata: Metadata = { title: 'FitFood Admin', robots: { index: false, follow: false } };
 
 export default async function AdminPage() {
-  let initialDishes: AdminDish[] = [];
-  let initialExpenses: AdminExpense[] = [];
-  let initialSalaries: AdminSalary[] = [];
-  let initialPoints: PartnerPoint[] = [];
-  let initialSales: PartnerSale[] = [];
+  // before anything is read: without a session the page holds no data at all
+  if (!(await isAdmin())) return <AdminLogin state={loginState()} />;
+  if (!isSupabaseConfigured) return <AdminClientLayout />;
 
-  if (isSupabaseConfigured) {
-    try {
-      // 1. SSR Fetch Dishes / Products (Metadata only)
-      const { data: dbProducts } = await supabase
-        .from('partner_products')
-        .select('id, name, category, category_name, price, cost_price, calories, weight_grams, image, badge, created_at, slug, description, meal_type, day, protein, fat, carbs, ingredients, allergens, cooking_method, target_channels, updated_at');
-
-      if (dbProducts && dbProducts.length > 0) {
-        initialDishes = dbProducts.map(mapSupabaseProductToAdminDish);
-      }
-
-      // 2. SSR Fetch Expenses
-      const { data: dbExp } = await supabase
-        .from('admin_expenses')
-        .select('*')
-        .order('date', { ascending: false });
-      if (dbExp && dbExp.length > 0) initialExpenses = dbExp;
-
-      // 3. SSR Fetch Salaries
-      const { data: dbSal } = await supabase
-        .from('admin_salaries')
-        .select('*')
-        .order('created_at', { ascending: false });
-      if (dbSal && dbSal.length > 0) initialSalaries = dbSal;
-
-      // 4. SSR Fetch Points
-      const pts = await partnerDbService.getPoints();
-      if (pts && pts.length > 0) initialPoints = pts;
-
-      // 5. SSR Fetch Sales (properly mapped to PartnerSale)
-      const sales = await partnerDbService.getSales();
-      if (sales && sales.length > 0) initialSales = sales;
-    } catch (e) {
-      console.warn('SSR Supabase fetch warning:', e);
-    }
-  }
+  const service = getServiceSupabase();
+  const [products, points, sales, expenses, salaries] = await Promise.all([
+    supabase.from('partner_products').select('*'), // not a column list: `stopped` may not exist yet
+    partnerDbService.getPoints(),
+    partnerDbService.getSales(),
+    service?.from('admin_expenses').select('*').order('date', { ascending: false }),
+    service?.from('admin_salaries').select('*').order('created_at'),
+  ]);
 
   return (
     <AdminClientLayout
-      initialDishes={initialDishes}
-      initialExpenses={initialExpenses}
-      initialSalaries={initialSalaries}
-      initialPoints={initialPoints}
-      initialSales={initialSales}
+      initialDishes={(products.data || []).map(mapSupabaseProductToAdminDish)}
+      initialPoints={points || []}
+      initialSales={sales || []}
+      initialExpenses={(expenses?.data || []).map(mapExpense)}
+      initialSalaries={(salaries?.data || []).map(mapSalary)}
     />
   );
 }

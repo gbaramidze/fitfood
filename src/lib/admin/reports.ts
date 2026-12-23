@@ -1,6 +1,6 @@
 import type { PartnerPoint, PartnerSale, PartnerSaleItem, PartnerWriteOff } from '@/types/partner';
 import type { AdminDish } from '@/types/admin';
-import { addDays, eachDay, inRange, rangeLength, tbDayKey, tbHour, weekdayOf, type DayRange } from './time.ts';
+import { addDays, eachDay, inRange, previousRange, rangeLength, tbDayKey, tbHour, weekdayOf, type DayRange } from './time.ts';
 
 /**
  * Every figure of the overview and the reports comes from here.
@@ -246,6 +246,21 @@ export function buildReport({ sales, writeOffs, dishes, points, range, pointId }
   };
 }
 
+/**
+ * The same report for the equal period right before. When the period is still running (today, this month) the
+ * earlier one is cut at the same moment, so half a day is never compared with a whole one.
+ */
+export function previousReport(input: ReportInput, now: Date = new Date()): Report {
+  const shift = rangeLength(input.range) * 86_400_000;
+  const started = (iso: string) => Date.parse(iso) + shift <= now.getTime();
+  return buildReport({
+    ...input,
+    sales: input.sales.filter(s => started(s.createdAt)),
+    writeOffs: input.writeOffs.filter(w => started(w.createdAt)),
+    range: previousRange(input.range),
+  });
+}
+
 /** Units per finished day for one hall, kitchen dishes only: the input of the demand forecast. */
 export function hallHistory(sales: PartnerSale[], dishes: AdminDish[], pointId: string): Record<string, Record<string, number>> {
   const find = dishFinder(dishes);
@@ -264,7 +279,7 @@ export function hallHistory(sales: PartnerSale[], dishes: AdminDish[], pointId: 
   return out;
 }
 
-/** "28 days against the 28 before them" reads wrong when the shop was not open yet. */
+/** Were the halls already trading in this period? If not, a comparison with it means nothing. */
 export function hasFullHistory(sales: PartnerSale[], range: DayRange): boolean {
   let first = '';
   sales.forEach(s => {

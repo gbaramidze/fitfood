@@ -1,0 +1,164 @@
+'use client';
+
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { UtensilsCrossed } from 'lucide-react';
+import { useAdmin } from '@/context/AdminContext';
+import { computeKitchenPlan, type KitchenItem, type KitchenPlan } from '@/lib/kitchenPlanHelper';
+import { CATEGORIES } from '@/lib/admin/labels';
+import type { AdminDish } from '@/types/admin';
+import { todayKey, useT } from './ui';
+
+/** Dish and hall names in the current language, by id. */
+export function useNames() {
+  const { dishes, points } = useAdmin();
+  const { name } = useT();
+  const byId = useMemo(() => new Map(dishes.map(d => [d.id, d])), [dishes]);
+  const hallById = useMemo(() => new Map(points.map(p => [p.id, p])), [points]);
+  return {
+    dish: useCallback((id: string | undefined) => (id ? byId.get(id) : undefined), [byId]),
+    dishName: useCallback((id: string | undefined, fallback = '') => name(id ? byId.get(id)?.name : undefined, fallback || id), [byId, name]),
+    hallName: useCallback((id: string) => name(hallById.get(id)?.name, id), [hallById, name]),
+  };
+}
+
+export function useActiveHalls() {
+  const { points } = useAdmin();
+  return useMemo(() => points.filter(p => p.status === 'active'), [points]);
+}
+
+export const Thumb: React.FC<{ src?: string }> = ({ src }) => (
+  <span className="ad-thumb" aria-hidden>
+    {/* eslint-disable-next-line @next/next/no-img-element */}
+    {src ? <img src={src} alt="" loading="lazy" decoding="async" /> : <UtensilsCrossed size={17} />}
+  </span>
+);
+
+export const DishCell: React.FC<{ dish?: AdminDish; name?: string; sub?: React.ReactNode }> = ({ dish, name, sub }) => {
+  const { name: nameOf, p } = useT();
+  return (
+    <span className="ad-dish">
+      <Thumb src={dish?.image} />
+      <span>{nameOf(dish?.name, name)}<small>{sub ?? p(CATEGORIES[dish?.category || 'other'], dish?.category)}</small></span>
+    </span>
+  );
+};
+
+/** 'YYYY-MM-DD' -> the local midnight the kitchen plan expects. */
+export const toDate = (day: string) => {
+  const [y, m, d] = day.split('-').map(Number);
+  return new Date(y, m - 1, d);
+};
+
+/** The same plan the kitchen tablet shows, for the given day. Null until stocks and write-offs are loaded. */
+export function useKitchenPlan(day: string): KitchenPlan | null {
+  const { sales, points, dishes, preorders, writeOffs, stocks, isLoading, updatedAt } = useAdmin();
+  return useMemo(
+    () => (isLoading ? null : computeKitchenPlan({ sales, points, dishes, preorders, writeOffs, stocks, targetDate: toDate(day) })),
+    // updatedAt: the plan depends on the time of day, so it is worked out again whenever the data is read again
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [sales, points, dishes, preorders, writeOffs, stocks, isLoading, day, updatedAt]
+  );
+}
+
+/** Portions wanted from now until the evening of the planned day. */
+export const neededPortions = (i: KitchenItem) => i.expectedRemainingToday + i.todayPreorders + i.adjustedForecast + i.preorderQty;
+
+export function useNeed(plan: KitchenPlan | null) {
+  return useMemo(() => Object.fromEntries((plan?.halls || []).map(h => [h.pointId, Object.fromEntries(h.items.map(i => [i.productId || i.key, neededPortions(i)]))])), [plan]);
+}
+
+/** Why the plan cooks less of a dish than it usually sells. */
+export function useSpoilText() {
+  const { t } = useT();
+  return (i: KitchenItem): string => {
+    const s = i.spoilage;
+    const out: string[] = [];
+    if (s.level === 'none') return '';
+    if (s.wastedUnits > 0) out.push(t(`за 14 дней списано ${s.wastedUnits}`, `14 დღეში ჩამოიწერა ${s.wastedUnits}`));
+    if (s.unsoldStreak > 0) out.push(t(`не продаётся ${s.unsoldStreak} дн.`, `არ იყიდება ${s.unsoldStreak} დღე`));
+    return out.join(', ');
+  };
+}
+
+// ---------- orders from the site ----------
+export interface SiteOrder {
+  id: string;
+  customer_name: string;
+  phone: string;
+  address: string;
+  zone: string | null;
+  program_title: string | null;
+  calories: number;
+  days: number;
+  start_date: string;
+  delivery_slot: string | null;
+  stop_list: unknown;
+  swaps: unknown;
+  comment: string | null;
+  subtotal: number;
+  delivery_fee: number;
+  total: number;
+  payment_method: string;
+  payment_status: string;
+  payment_code: string | null;
+  pay_point_id: string | null;
+  paid_at: string | null;
+  paid_amount: number | null;
+  status: string;
+  language: string | null;
+  created_at: string;
+}
+
+interface SiteOrders {
+  orders: SiteOrder[];
+  state: 'loading' | 'ready' | 'error' | 'not_configured';
+  reload: () => Promise<void>;
+  change: (id: string, patch: { status: string } | { paid: true }) => Promise<boolean>;
+}
+const SiteOrdersContext = createContext<SiteOrders | null>(null);
+
+export const SiteOrdersProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [orders, setOrders] = useState<SiteOrder[]>([]);
+  const [state, setState] = useState<SiteOrders['state']>('loading');
+
+  const reload = useCallback(async () => {
+    const r = await fetch('/api/admin/orders', { cache: 'no-store' }).catch(() => null);
+    if (r?.status === 401) {
+      window.location.reload(); // the session ended: the server shows the login form
+      return;
+    }
+    if (!r?.ok) {
+      setState(r?.status === 503 ? 'not_configured' : 'error');
+      return;
+    }
+    setOrders((await r.json()).orders);
+    setState('ready');
+  }, []);
+
+  useEffect(() => {
+    reload();
+    const check = () => { if (document.visibilityState === 'visible') reload(); };
+    const timer = setInterval(check, 60_000);
+    document.addEventListener('visibilitychange', check);
+    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', check); };
+  }, [reload]);
+
+  const change = useCallback<SiteOrders['change']>(async (id, patch) => {
+    const r = await fetch('/api/admin/orders', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, ...patch }) }).catch(() => null);
+    if (!r?.ok) return false;
+    const { order } = await r.json();
+    setOrders(prev => prev.map(o => (o.id === id ? order : o)));
+    return true;
+  }, []);
+
+  const value = useMemo(() => ({ orders, state, reload, change }), [orders, state, reload, change]);
+  return <SiteOrdersContext.Provider value={value}>{children}</SiteOrdersContext.Provider>;
+};
+
+export function useSiteOrders(): SiteOrders {
+  const c = useContext(SiteOrdersContext);
+  if (!c) throw new Error('useSiteOrders must be used within SiteOrdersProvider');
+  return c;
+}
+
+export { todayKey };

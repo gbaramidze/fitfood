@@ -17,7 +17,7 @@
 - `computeSalesForecast` keeps its signature; `isDishOnSale` and `isSoldInHalls` (from the parallel /kitchen session) keep their meaning.
 
 ## Review Focus
-1. `ADMIN_PASSWORD` missing on the hosting: closed with an explanation, never open.
+1. `SUPABASE_SERVICE_ROLE_KEY` missing or different on the hosting: closed with an explanation, never open.
 2. A sale at 01:30 Batumi time belongs to that Batumi day, also when the server runs in UTC.
 3. A new point or dish with no or little history: small honest forecast, no NaN, no crash.
 4. A database write that fails: the user sees an error, the value is not shown as saved.

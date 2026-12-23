@@ -5,7 +5,8 @@ import type { PartnerPoint } from '@/types/partner';
  * What is on the counters now and whether it will last through tomorrow.
  * Drinks are kept apart: their stock is a round number typed in once (thousands of cups), not a count.
  */
-export type StockState = 'stopped' | 'out' | 'low' | 'ok';
+/** out = finished and customers are expected to ask for it; idle = not there, and nobody is expected to */
+export type StockState = 'stopped' | 'out' | 'low' | 'ok' | 'idle';
 
 export interface StockCell {
   pointId: string;
@@ -22,11 +23,11 @@ export interface StockRow {
   need: number;
   /** the worst state among the halls */
   state: StockState;
-  /** halls where the dish is finished */
+  /** halls where the dish is finished but wanted */
   missing: string[];
 }
 
-const RANK: Record<StockState, number> = { stopped: 4, out: 3, low: 2, ok: 1 };
+const RANK: Record<StockState, number> = { stopped: 4, out: 3, low: 2, ok: 1, idle: 0 };
 
 export interface AvailabilityInput {
   dishes: AdminDish[];
@@ -47,10 +48,10 @@ export function buildAvailability({ dishes, points, stocks, need }: Availability
       const cells = halls.map(p => {
         const stock = Math.max(0, Number(stocks[p.id]?.[dish.id]) || 0);
         const wanted = need[p.id]?.[dish.id] || 0;
-        const state: StockState = dish.stopped ? 'stopped' : stock === 0 ? 'out' : stock < wanted ? 'low' : 'ok';
+        const state: StockState = dish.stopped ? 'stopped' : stock === 0 ? (wanted > 0 ? 'out' : 'idle') : stock < wanted ? 'low' : 'ok';
         return { pointId: p.id, stock, need: wanted, state };
       });
-      const state = cells.reduce<StockState>((worst, c) => (RANK[c.state] > RANK[worst] ? c.state : worst), dish.stopped ? 'stopped' : 'ok');
+      const state = cells.reduce<StockState>((worst, c) => (RANK[c.state] > RANK[worst] ? c.state : worst), dish.stopped ? 'stopped' : 'idle');
       return {
         dish,
         cells,
