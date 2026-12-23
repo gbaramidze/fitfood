@@ -5,6 +5,8 @@ import {
   computeSalesForecast,
   dayKeyOf,
   ForecastConfidence,
+  isDishOnSale,
+  isSoldInHalls,
   SalesForecastResult,
   TrendDirection,
 } from '@/lib/salesForecastHelper';
@@ -40,6 +42,14 @@ const MIN_SHARE_FOR_PACE = 0.35;
 /** After this share of the day, a product with zero sales today counts as a missed day. */
 const SHARE_FOR_MISSED_TODAY = 0.7;
 
+/** A dish just put on sale has no history to forecast from: send this many to each hall as a trial. */
+const TRIAL_QTY = 2;
+/**
+ * How long after its first sale a dish still counts as new. The forecast looks at the same weekday,
+ * so right after the first sales it would leave the dish out until the next week.
+ */
+const NEW_DISH_DAYS = 14;
+
 export type SpoilLevel = 'none' | 'watch' | 'high' | 'stale';
 
 export interface SpoilageInfo {
@@ -59,6 +69,7 @@ export interface KitchenItem {
   productName: string;
   categoryId: string;
   categoryIcon: string;
+  isNew: boolean; // just put on sale: planned as a trial, not from history
 
   stockNow: number;
   soldToday: number;
@@ -94,6 +105,7 @@ export interface CookTotal {
   productName: string;
   categoryId: string;
   categoryIcon: string;
+  isNew: boolean;
   total: number;
   halls: { pointId: string; pointName: string; qty: number; demand: number; carry: number }[];
 }
@@ -178,6 +190,32 @@ function soldShareByNow(sales: PartnerSale[], now: Date, dishes: AdminDish[]): n
   return Math.min(1, Math.max(0, linear));
 }
 
+/** Ids of hall dishes that have never been sold anywhere, or were first sold less than NEW_DISH_DAYS ago. */
+function newDishIds(completed: PartnerSale[], dishes: AdminDish[], todayStart: Date): Set<string> {
+  // No sales at all means they are not loaded yet, not that the whole menu is new.
+  if (completed.length === 0) return new Set();
+  const newFrom = addDays(todayStart, -NEW_DISH_DAYS).getTime();
+  const known = new Set<string>(); // ids and names sold before that day
+  completed.forEach(s => {
+    if (!(new Date(s.createdAt).getTime() < newFrom)) return;
+    s.items.forEach(it => {
+      if (it.productId) known.add(it.productId);
+      if (it.productName) known.add(it.productName.trim().toLowerCase());
+    });
+  });
+  return new Set(
+    dishes
+      .filter(
+        d =>
+          isDishOnSale(d, 'pos') &&
+          isCookItem({ productId: d.id, productName: d.name?.ka || '' }, dishes, EXCLUDED_CATEGORIES) &&
+          !known.has(d.id) &&
+          ![d.name?.ka, d.name?.ru, d.name?.en].some(n => n && known.has(n.trim().toLowerCase()))
+      )
+      .map(d => d.id)
+  );
+}
+
 interface ProductHistory {
   /** units sold per trading day (YYYY-MM-DD → qty), history before today */
   daily: Record<string, number>;
@@ -232,6 +270,8 @@ export function computeKitchenPlan(input: KitchenPlanInput): KitchenPlan {
   const todayForecast = forecastFor(todayStart);
   const targetForecast = forecastFor(targetStart);
 
+  const newIds = newDishIds(completed, dishes, todayStart);
+
   const activePoints = points.filter(p => p.status === 'active');
   const windowSales = historySales.filter(s => new Date(s.createdAt).getTime() >= histFrom.getTime());
 
@@ -284,7 +324,7 @@ export function computeKitchenPlan(input: KitchenPlanInput): KitchenPlan {
       if (t >= spoilFrom) wasteByKey[key].recentDays.add(dayKeyOf(new Date(t)));
     });
 
-    // ---- candidate products: forecast rows + anything physically on the shelf ----
+    // ---- candidate products: forecast rows + anything physically on the shelf + new dishes ----
     const pointStock = stocks[point.id] || {};
     const targetRows = targetForecast.points.find(p => p.pointId === point.id)?.items || [];
     const todayRows = todayForecast.points.find(p => p.pointId === point.id)?.items || [];
@@ -308,6 +348,7 @@ export function computeKitchenPlan(input: KitchenPlanInput): KitchenPlan {
     Object.entries(pointStock).forEach(([pid, qty]) => {
       if ((Number(qty) || 0) > 0) keys.add(pid);
     });
+    newIds.forEach(id => keys.add(id));
 
     const items: KitchenItem[] = [];
 
@@ -319,6 +360,12 @@ export function computeKitchenPlan(input: KitchenPlanInput): KitchenPlan {
         (dish && typeof dish.name === 'object' ? dish.name.ka : '') || tRow?.productName || h?.name || 'უცნობი პოზიცია';
 
       if (!isCookItem({ productId: dish?.id || key, productName: name }, dishes, EXCLUDED_CATEGORIES)) return;
+
+      // Off sale: today's sales, shelf stock and old history must not bring the dish back into the plan.
+      // Only a preorder the customer has already paid for keeps it there.
+      const onSale = isSoldInHalls(key, name, dishes);
+      const preordered = (daysAhead === 0 ? todayMap : targetMap).get(key)?.preorderQuantity || 0;
+      if (!onSale && preordered === 0) return;
 
       const stockNow = Math.max(0, Number(pointStock[key]) || 0);
       const soldToday = h?.soldToday || 0;
@@ -421,6 +468,11 @@ export function computeKitchenPlan(input: KitchenPlanInput): KitchenPlan {
         });
         carryOver = left;
       }
+      if (!onSale) rawForecast = 0;
+
+      // Trial portions, unless this hall has already written the dish off without selling any.
+      const isNew = newIds.has(key) && !(wastedUnits > 0 && soldWindow + soldToday === 0);
+      if (isNew) rawForecast = Math.max(rawForecast, daysAhead === 0 ? TRIAL_QTY - soldToday : TRIAL_QTY);
 
       const adjustedForecast = factor <= 0 ? 0 : Math.ceil(rawForecast * factor);
       const toPrepare = Math.max(0, adjustedForecast + preorderQty - carryOver);
@@ -435,6 +487,7 @@ export function computeKitchenPlan(input: KitchenPlanInput): KitchenPlan {
         productName: name,
         categoryId: cat.id,
         categoryIcon: cat.icon,
+        isNew,
         stockNow,
         soldToday,
         expectedRemainingToday: remainingToday,
@@ -487,12 +540,14 @@ export function computeKitchenPlan(input: KitchenPlanInput): KitchenPlan {
           productName: it.productName,
           categoryId: it.categoryId,
           categoryIcon: it.categoryIcon,
+          isNew: false,
           total: 0,
           halls: [],
         };
         totals.set(it.key, t);
       }
       t.total += it.toPrepare;
+      t.isNew ||= it.isNew;
       t.halls.push({
         pointId: h.pointId,
         pointName: h.pointName,

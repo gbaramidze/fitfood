@@ -54,6 +54,22 @@ export function dayKeyOf(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
 
+/** Is the dish sold in this channel right now: not on STOP, and the channel is ticked in the admin panel. */
+export function isDishOnSale(dish: AdminDish | undefined, channel: 'site' | 'pos'): boolean {
+  if (!dish || dish.stopped) return false;
+  return !dish.targetChannels?.length || dish.targetChannels.includes(channel);
+}
+
+/** Same for a sold position: matched by id, else by name. Nothing is hidden while the dish list is not loaded. */
+export function isSoldInHalls(productId: string | undefined, productName: string, dishes: AdminDish[]): boolean {
+  if (dishes.length === 0) return true;
+  const n = (productName || '').trim().toLowerCase();
+  const dish =
+    dishes.find(d => productId && d.id === productId) ||
+    dishes.find(d => n && [d.name?.ka, d.name?.ru, d.name?.en].some(x => x && x.trim().toLowerCase() === n));
+  return isDishOnSale(dish, 'pos');
+}
+
 function resolveItemIcon(productId: string | undefined, productName: string, dishes: AdminDish[]): string {
   const nameNorm = (productName || '').trim().toLowerCase();
   const dish = dishes.find(d =>
@@ -80,6 +96,7 @@ export function getTomorrow(): Date {
  * at each active point, based on historical sales on the same weekday (with a
  * recent-vs-older trend adjustment), falling back to recent overall averages
  * when there isn't enough same-weekday history yet.
+ * Dishes taken off sale are left out, unless a customer has already paid for a preorder.
  */
 export function computeSalesForecast(
   sales: PartnerSale[],
@@ -160,6 +177,7 @@ export function computeSalesForecast(
 
       const sample = relevantDayKeys.map(dk => dayBuckets[dk][key]).find(Boolean);
       if (!sample) return;
+      if (!isSoldInHalls(sample.productId, sample.productName, dishes)) return;
 
       const avgQty = series.reduce((a, b) => a + b, 0) / series.length;
 

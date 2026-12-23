@@ -189,7 +189,7 @@ export const AdminProvider: React.FC<AdminProviderProps> = ({
     try {
       const { data: dbProducts, error: prodErr } = await supabase
         .from('partner_products')
-        .select('id, name, category, category_name, price, cost_price, calories, weight_grams, image, badge, created_at, slug, description, meal_type, day, protein, fat, carbs, ingredients, allergens, cooking_method, target_channels, updated_at');
+        .select('*'); // not a column list: naming `stopped` fails the whole query until add_dish_stop.sql is run
 
       if (!prodErr && dbProducts && dbProducts.length > 0) {
         let mapped = dbProducts.map(mapSupabaseProductToAdminDish);

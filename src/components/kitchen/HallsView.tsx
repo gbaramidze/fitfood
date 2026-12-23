@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useKitchen } from '@/context/KitchenContext';
 import { KitchenItem } from '@/lib/kitchenPlanHelper';
-import { DishPhoto, EmptyState, ProgressBar, SpoilNote, TickButton } from './KitchenBits';
+import { CompactRow, DishPhoto, EmptyState, NewTag, ProgressBar, SPOIL_LABEL, SpoilNote, TickButton, ViewToggle } from './KitchenBits';
 import { NO_SWIPE_ATTR, useSwipeGesture } from './useSwipe';
 
 /**
@@ -12,7 +12,7 @@ import { NO_SWIPE_ATTR, useSwipeGesture } from './useSwipe';
  * falls through to the neighbouring tab.
  */
 export const HallsView: React.FC<{ onEdge: (dir: 'prev' | 'next') => void }> = ({ onEdge }) => {
-  const { plan, isChecked, checkedQty, toggleCheck, isDataLoading } = useKitchen();
+  const { plan, isChecked, checkedQty, toggleCheck, isDataLoading, view } = useKitchen();
   const [hallId, setHallId] = useState<string | null>(null);
   const [onlySend, setOnlySend] = useState(false);
   const [slide, setSlide] = useState<'from-left' | 'from-right' | null>(null);
@@ -107,7 +107,7 @@ export const HallsView: React.FC<{ onEdge: (dir: 'prev' | 'next') => void }> = (
           </div>
         </div>
 
-        <div className="kt-toolbar">
+        <div className="kt-toolbar kt-toolbar-wrap">
           <div className="kt-muted kt-hall-address">{hall.pointAddress}</div>
           <button
             type="button"
@@ -117,6 +117,7 @@ export const HallsView: React.FC<{ onEdge: (dir: 'prev' | 'next') => void }> = (
           >
             მხოლოდ გასაგზავნი
           </button>
+          <ViewToggle />
         </div>
 
         {items.length === 0 && (
@@ -127,12 +128,13 @@ export const HallsView: React.FC<{ onEdge: (dir: 'prev' | 'next') => void }> = (
           />
         )}
 
-        <div className="kt-list">
+        <div className={view === 'list' ? 'kt-lines' : 'kt-list'}>
           {items.map(it => (
             <HallRow
               key={it.key}
               item={it}
               isToday={isToday}
+              compact={view === 'list'}
               done={isChecked(`send:${hall.pointId}:${it.key}`)}
               snapshot={checkedQty(`send:${hall.pointId}:${it.key}`)}
               onToggle={() => toggleCheck(`send:${hall.pointId}:${it.key}`, it.toPrepare)}
@@ -153,20 +155,54 @@ export const HallsView: React.FC<{ onEdge: (dir: 'prev' | 'next') => void }> = (
 const HallRow: React.FC<{
   item: KitchenItem;
   isToday: boolean;
+  compact: boolean;
   done: boolean;
   snapshot?: number;
   onToggle: () => void;
-}> = ({ item, isToday, done, snapshot, onToggle }) => {
+}> = ({ item, isToday, compact, done, snapshot, onToggle }) => {
   const needs = item.toPrepare > 0;
   const extra = done && snapshot !== undefined && item.toPrepare > snapshot ? item.toPrepare - snapshot : 0;
   const demand = item.adjustedForecast + item.preorderQty;
   const cut = item.rawForecast > item.adjustedForecast ? item.rawForecast - item.adjustedForecast : 0;
+  const demandLabel = item.isNew ? 'საცდელი' : isToday ? 'დარჩენილი მოთხოვნა' : 'პროგნოზი';
+
+  if (compact) {
+    const { level, reasons } = item.spoilage;
+    return (
+      <CompactRow
+        photo={<DishPhoto productId={item.productId} alt={item.productName} icon={item.categoryIcon} size="sm" />}
+        title={item.productName}
+        isNew={item.isNew}
+        warn={
+          extra > 0
+            ? `გაგზავნეთ კიდევ ${extra} ც`
+            : level !== 'none' && reasons.length > 0
+              ? `${SPOIL_LABEL[level]}: ${reasons[0]}`
+              : undefined
+        }
+        qty={needs && done && snapshot !== undefined ? snapshot : item.toPrepare}
+        unit="ც"
+        done={needs && done}
+        tickLabel="გაგზავნილია"
+        onToggle={needs ? onToggle : undefined}
+      >
+        <div className="kt-compact-meta">
+          {demandLabel} <b>{demand - item.preorderQty}</b>
+          {item.preorderQty > 0 && <> + წინასწარი <b>{item.preorderQty}</b></>}
+          {' − '}{isToday ? 'ნაშთი ახლა' : 'დარჩება ხვალისთვის'} <b>{item.carryOver}</b>
+        </div>
+      </CompactRow>
+    );
+  }
 
   return (
     <article className={`kt-row ${done ? 'is-done' : ''} ${!needs ? 'is-enough' : ''} kt-spoil-row-${item.spoilage.level}`}>
       <div className="kt-row-head">
         <DishPhoto productId={item.productId} alt={item.productName} icon={item.categoryIcon} />
-        <div className="kt-row-name">{item.productName}</div>
+        <div className="kt-row-name">
+          {item.isNew && <div><NewTag /></div>}
+          {item.productName}
+        </div>
         <div className="kt-row-trend">
           {item.trend === 'growth' && <span className="kt-trend up">⬆ +{item.trendPercent}%</span>}
           {item.trend === 'decline' && <span className="kt-trend down">⬇ {item.trendPercent}%</span>}
@@ -175,7 +211,7 @@ const HallRow: React.FC<{
 
       {/* The arithmetic, left to right: demand − what is already there = what to send. */}
       <div className="kt-math">
-        <Metric label={isToday ? 'დარჩენილი მოთხოვნა' : 'პროგნოზი'} value={demand - item.preorderQty} sub={cut > 0 ? `−${cut} გაფუჭების გამო` : undefined} />
+        <Metric label={demandLabel} value={demand - item.preorderQty} sub={cut > 0 ? `−${cut} გაფუჭების გამო` : undefined} />
         {item.preorderQty > 0 && <Metric label="წინასწარი" value={item.preorderQty} tone="pink" />}
         <span className="kt-math-op" aria-hidden="true">−</span>
         <Metric
@@ -193,7 +229,7 @@ const HallRow: React.FC<{
       <div className="kt-row-meta">
         <span>გაიყიდა დღეს: <b>{item.soldToday}</b></span>
         <span>ნაშთი: <b>{item.stockNow}</b></span>
-        {item.confidence === 'low' && item.dataPoints < 2 && <span className="kt-muted">დაბალი სანდოობა</span>}
+        {!item.isNew && item.confidence === 'low' && item.dataPoints < 2 && <span className="kt-muted">დაბალი სანდოობა</span>}
       </div>
 
       <SpoilNote spoilage={item.spoilage} stockNow={item.stockNow} reduced={cut > 0} />
