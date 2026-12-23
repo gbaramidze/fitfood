@@ -53,9 +53,9 @@ export const SalesScreen: React.FC = () => {
 
   const status = (s: PartnerSale) => (s.status === 'refunded' ? <Badge tone="bad">{t('Возврат', 'დაბრუნება')}</Badge> : <Badge tone="good">{t('Продано', 'გაყიდულია')}</Badge>);
   const cols: Col<PartnerSale>[] = [
-    { id: 'no', head: t('Чек', 'ჩეკი'), cell: s => <>{s.receiptNumber}<span className="ad-sub">{timeName(s.createdAt, lang)}</span></>, sort: s => s.createdAt },
+    { id: 'no', head: t('Чек', 'ჩეკი'), tight: true, cell: s => <>{s.receiptNumber}<span className="ad-sub">{timeName(s.createdAt, lang)}</span></>, sort: s => s.createdAt },
     { id: 'hall', head: t('Зал', 'დარბაზი'), cell: s => hallName(s.pointId), sort: s => hallName(s.pointId) },
-    { id: 'items', head: t('Что купили', 'რა იყიდეს'), cell: s => <span style={{ display: 'block', minWidth: 220, maxWidth: 460 }}>{itemsText(s)}</span> },
+    { id: 'items', head: t('Что купили', 'რა იყიდეს'), wide: true, cell: s => <span style={{ display: 'block', minWidth: 220, maxWidth: 460 }}>{itemsText(s)}</span> },
     { id: 'pay', head: t('Оплата', 'გადახდა'), cell: s => <>{pick(PAYMENTS, s.paymentMethod, lang)}{s.discountAmount > 0 && <span className="ad-sub">{pick(DISCOUNTS, s.discountType, lang)}</span>}</>, sort: s => s.paymentMethod },
     { id: 'full', head: t('Полная цена', 'სრული ფასი'), num: true, cell: s => exact(s.originalAmount), sort: s => s.originalAmount },
     { id: 'paid', head: t('Заплатили', 'გადაიხადეს'), num: true, cell: s => <b>{exact(s.totalAmount)}</b>, sort: s => s.totalAmount },
@@ -100,7 +100,7 @@ export const SalesScreen: React.FC = () => {
           <Seg<Tab> label={t('Что показать', 'რა ვაჩვენოთ')} value={tab} onChange={setTab} options={[{ id: 'receipts', label: t('Чеки', 'ჩეკები'), count: found.length }, { id: 'categories', label: t('По категориям', 'კატეგორიებით') }, { id: 'cook', label: t('Бонус повара', 'მზარეულის ბონუსი') }]} />
           {tab === 'receipts' && <SearchBox value={query} onChange={setQuery} placeholder={t('Номер чека или блюдо', 'ჩეკის ნომერი ან კერძი')} />}
         </div></div>
-        {tab === 'receipts' && <Table label={t('Чеки', 'ჩეკები')} cols={cols} rows={found} rowKey={s => s.id} rowClass={s => (s.status === 'refunded' ? 'dim' : '')} onRow={setOpen} rowLabel={s => t(`Открыть чек ${s.receiptNumber}`, `ჩეკის გახსნა ${s.receiptNumber}`)} empty={<Empty title={t('Чеков нет', 'ჩეკები არ არის')} text={t('Измените даты, зал или поиск.', 'შეცვალეთ თარიღები, დარბაზი ან ძებნა.')} />} />}
+        {tab === 'receipts' && <Table cards label={t('Чеки', 'ჩეკები')} cols={cols} rows={found} rowKey={s => s.id} rowClass={s => (s.status === 'refunded' ? 'dim' : '')} onRow={setOpen} rowLabel={s => t(`Открыть чек ${s.receiptNumber}`, `ჩეკის გახსნა ${s.receiptNumber}`)} empty={<Empty title={t('Чеков нет', 'ჩეკები არ არის')} text={t('Измените даты, зал или поиск.', 'შეცვალეთ თარიღები, დარბაზი ან ძებნა.')} />} />}
         {tab === 'categories' && (categories.length ? <Bars rows={categories.map(c => ({ key: c.key, name: p(CATEGORIES[c.key], c.key), value: c.revenue, note: t(`${num(c.units)} порц.`, `${num(c.units)} ულ.`) }))} format={v => money(v, 0)} /> : <Empty title={t('Продаж нет', 'გაყიდვები არ არის')} />)}
         {tab === 'cook' && (
           <div className="ad-stack">

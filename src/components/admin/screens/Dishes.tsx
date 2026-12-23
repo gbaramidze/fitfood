@@ -8,7 +8,7 @@ import { addDays, rangeLength, weekdayOf } from '@/lib/admin/time';
 import { computeDishDailySales, computeDishSalesByPoint, computeDishTrend } from '@/lib/dishSalesHelper';
 import type { AdminDish } from '@/types/admin';
 import { Bars, Columns } from '../charts';
-import { DishCell, toDate, useNames } from '../data';
+import { DishCell, toDate, useNames, costDoubt, photoOf } from '../data';
 import { Badge, Btn, Card, Delta, Empty, Modal, Page, SearchBox, Seg, Select, Stat, Table, todayKey, useSave, useT, type Col } from '../ui';
 import { DishForm, JsonImport } from './DishForm';
 import { StopButton } from './Stock';
@@ -36,7 +36,7 @@ export const DishesScreen: React.FC = () => {
   const q = query.trim().toLowerCase();
   const shown = dishes.filter(d =>
     (channel === 'all' || inChannel(d, channel)) && (category === 'all' || d.category === category) && (day === 'all' || (inChannel(d, 'site') && (d.day || 'mon') === day)) &&
-    (state === 'all' || (state === 'on' && !d.stopped) || (state === 'stop' && d.stopped) || (state === 'nophoto' && !d.image) || (state === 'nocost' && !d.costPrice)) &&
+    (state === 'all' || (state === 'on' && !d.stopped) || (state === 'stop' && d.stopped) || (state === 'nophoto' && !photoOf(d)) || (state === 'nocost' && costDoubt(d))) &&
     (!q || Object.values(d.name).some(n => n.toLowerCase().includes(q)))
   );
   const weekday = (k: string) => weekdayName((DAY_KEYS.indexOf(k as (typeof DAY_KEYS)[number]) + 1) % 7, lang);
@@ -48,7 +48,7 @@ export const DishesScreen: React.FC = () => {
     { id: 'kcal', head: t('Ккал', 'კკალ'), num: true, cell: d => <>{num(d.macros.calories)}<span className="ad-sub">{num(d.macros.weightGrams)} {t('г', 'გ')}</span></>, sort: d => d.macros.calories },
     { id: 'macros', head: t('Б / Ж / У', 'ც / ც / ნ'), num: true, cell: d => `${num(d.macros.protein)} / ${num(d.macros.fat)} / ${num(d.macros.carbs)}`, sort: d => d.macros.protein },
     { id: 'price', head: t('Цена', 'ფასი'), num: true, cell: d => exact(d.retailPrice), sort: d => d.retailPrice },
-    { id: 'cost', head: t('Себестоимость', 'თვითღირებულება'), num: true, cell: d => (d.costPrice ? <>{exact(d.costPrice)}<span className="ad-sub">{t('маржа', 'მარჟა')} {d.retailPrice ? num((1 - d.costPrice / d.retailPrice) * 100) : 0}%</span></> : <Badge tone="warn">{t('не указана', 'არ არის')}</Badge>), sort: d => d.costPrice },
+    { id: 'cost', head: t('Себестоимость', 'თვითღირებულება'), num: true, cell: d => (d.costPrice ? <>{exact(d.costPrice)}{costDoubt(d) ? <span className="ad-sub" style={{ color: 'var(--bad)' }}>{t('не меньше цены', 'ფასზე ნაკლები არაა')}</span> : <span className="ad-sub">{t('маржа', 'მარჟა')} {d.retailPrice ? num((1 - d.costPrice / d.retailPrice) * 100) : 0}%</span>}</> : <Badge tone="warn">{t('не указана', 'არ არის')}</Badge>), sort: d => d.costPrice },
     { id: 'trend', head: t('За неделю', 'კვირაში'), num: true, cell: d => { const x = trends.get(d.id); return x?.hasData ? <Delta value={x.percent} /> : <span className="ad-muted">{t('нет продаж', 'არ იყიდება')}</span>; }, sort: d => { const x = trends.get(d.id); return x?.hasData ? x.percent : -1e6; } },
     { id: 'act', head: '', cell: d => <span className="ad-row" style={{ flexWrap: 'nowrap' }} onClick={e => e.stopPropagation()}><Btn small onClick={() => setChart(d)} aria-label={t(`Продажи: ${name(d.name)}`, `გაყიდვები: ${name(d.name)}`)} title={t('Продажи блюда', 'კერძის გაყიდვები')} icon={<BarChart3 size={17} aria-hidden />} /><StopButton dish={d} /></span> },
   ];
@@ -63,12 +63,12 @@ export const DishesScreen: React.FC = () => {
       <Card flush>
         <div className="ad-card-head"><div className="ad-tools">
           <Seg<Channel> label={t('Где продаётся', 'სად იყიდება')} value={channel} onChange={setChannel} options={[{ id: 'all', label: t('Все', 'ყველა'), count: dishes.length }, { id: 'pos', label: t('В залах', 'დარბაზებში'), count: dishes.filter(d => inChannel(d, 'pos')).length }, { id: 'site', label: t('На сайте', 'საიტზე'), count: dishes.filter(d => inChannel(d, 'site')).length }]} />
-          <Select<State> label={t('Состояние', 'სტატუსი')} value={state} onChange={setState} options={[{ id: 'all', label: t('Любое состояние', 'ნებისმიერი სტატუსი') }, { id: 'on', label: t('Продаются', 'იყიდება') }, { id: 'stop', label: t('На СТОП', 'სტოპზე') }, { id: 'nophoto', label: t('Без фото', 'ფოტოს გარეშე') }, { id: 'nocost', label: t('Без себестоимости', 'თვითღირებულების გარეშე') }]} />
+          <Select<State> label={t('Состояние', 'სტატუსი')} value={state} onChange={setState} options={[{ id: 'all', label: t('Любое состояние', 'ნებისმიერი სტატუსი') }, { id: 'on', label: t('Продаются', 'იყიდება') }, { id: 'stop', label: t('На СТОП', 'სტოპზე') }, { id: 'nophoto', label: t('Без фото', 'ფოტოს გარეშე') }, { id: 'nocost', label: t('Себестоимость под вопросом', 'თვითღირებულება საეჭვოა') }]} />
           <Select label={t('Категория', 'კატეგორია')} value={category} onChange={setCategory} options={[{ id: 'all', label: t('Все категории', 'ყველა კატეგორია') }, ...categories.map(c => ({ id: c, label: p(CATEGORIES[c], c) }))]} />
           <Select label={t('День меню сайта', 'საიტის მენიუს დღე')} value={day} onChange={setDay} options={[{ id: 'all', label: t('Любой день', 'ნებისმიერი დღე') }, ...DAY_KEYS.map(k => ({ id: k as string, label: weekday(k) }))]} />
           <SearchBox value={query} onChange={setQuery} placeholder={t('Найти блюдо', 'კერძის ძებნა')} />
         </div></div>
-        <Table label={t('Меню', 'მენიუ')} cols={cols} rows={shown} rowKey={d => d.id} pageSize={100} rowClass={d => (d.stopped ? 'dim' : '')} onRow={dish => setForm({ dish })} rowLabel={d => t(`Изменить: ${name(d.name)}`, `შეცვლა: ${name(d.name)}`)}
+        <Table cards label={t('Меню', 'მენიუ')} cols={cols} rows={shown} rowKey={d => d.id} pageSize={100} rowClass={d => (d.stopped ? 'dim' : '')} onRow={dish => setForm({ dish })} rowLabel={d => t(`Изменить: ${name(d.name)}`, `შეცვლა: ${name(d.name)}`)}
           empty={<Empty title={t('Таких блюд нет', 'ასეთი კერძი არ არის')} action={<Btn onClick={reset}>{t('Показать все', 'ყველას ჩვენება')}</Btn>} />} />
       </Card>
       {json && <JsonImport onClose={() => setJson(false)} onRead={fill => { setJson(false); setForm({ fill }); }} />}

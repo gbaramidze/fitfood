@@ -30,7 +30,9 @@ export const MEAL_TYPES: Record<string, Pair> = {
 
 export const COOKING: Record<string, Pair> = {
   sous_vide: ['Су-вид', 'სუ-ვიდი'],
+  classic: ['Обычное', 'ჩვეულებრივი'],
   baked: ['Запечённое', 'გამომცხვარი'],
+  bake: ['Запечённое', 'გამომცხვარი'], // older dishes
   steamed: ['На пару', 'ორთქლზე'],
   grilled: ['Гриль', 'გრილი'],
   raw: ['Без обработки', 'ნატურალური'],

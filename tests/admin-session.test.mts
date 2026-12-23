@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LoginLimiter, createSession, keyMark, passwordFingerprint, passwordMatches, verifySession } from '../src/lib/admin/session.ts';
+import { LoginLimiter, callerAddress, createSession, keyMark, passwordFingerprint, passwordMatches, verifySession } from '../src/lib/admin/session.ts';
 
 const S = 'secret-one';
 const NOW = 1_800_000_000_000;
@@ -48,4 +48,13 @@ test('five wrong tries lock one address for 15 minutes, not the others', () => {
   l.fail('a', NOW);
   l.succeed('a');
   assert.equal(l.waitSeconds('a', NOW), 0);
+});
+
+test('a made-up address in front of the real one does not help', () => {
+  assert.equal(callerAddress('1.1.1.1, 2.2.2.2, 9.9.9.9'), '9.9.9.9');
+  assert.equal(callerAddress('9.9.9.9'), '9.9.9.9');
+  assert.equal(callerAddress(null), 'unknown');
+  const l = new LoginLimiter(3);
+  for (let i = 0; i < 3; i++) l.fail('all', NOW);
+  assert.equal(l.waitSeconds('all', NOW), 900);
 });

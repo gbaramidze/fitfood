@@ -106,3 +106,18 @@ test('no comparison with a time before the first sale', () => {
   assert.equal(hasFullHistory(sales, { from: '2026-12-20', to: '2026-12-21' }), true);
   assert.equal(hasFullHistory([], range), false);
 });
+
+test('write-offs are grouped by reason, an unknown reason counts as other', () => {
+  const off = (id: string, reason: string, quantity: number) => ({ ...writeOffs[0], id, reason, quantity }) as any;
+  const r = run({ writeOffs: [off('a', 'expired', 2), off('b', 'expired', 1), off('c', 'sample', 1), off('d', 'something', 1), off('e', '', 1)] });
+  assert.deepEqual(r.writeOffs.map(x => [x.key, x.units, x.cost]), [['expired', 3, 27], ['other', 2, 18], ['sample', 1, 9]]);
+});
+
+test('a new dish that no hall has received yet is not called finished', () => {
+  const need = { p1: { beef: 2 }, p2: { beef: 2 } };
+  const state = (stocks: any, fresh?: Set<string>) => buildAvailability({ dishes, points, stocks, need, fresh }).find(r => r.dish.id === 'beef')!;
+  assert.equal(state({}).state, 'out');
+  assert.equal(state({}, new Set(['beef'])).state, 'new');
+  assert.deepEqual(state({}, new Set(['beef'])).missing, []);
+  assert.equal(state({ p1: { beef: 5 } }, new Set(['beef'])).state, 'out'); // it is in one hall, so the other one ran out
+});

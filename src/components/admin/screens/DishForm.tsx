@@ -8,7 +8,7 @@ import { CATEGORIES, COOKING, DAY_KEYS, MEAL_TYPES, exact, num, pick, weekdayNam
 import { compressImageToBlob, supabaseStorageService } from '@/services/supabaseStorageService';
 import type { DayOfWeek, MealType } from '@/types';
 import type { AdminDish, DishCategory } from '@/types/admin';
-import { Thumb } from '../data';
+import { Thumb, photoOf } from '../data';
 import { Btn, Field, FieldSelect, Modal, Note, NumberInput, Seg, useFeedback, useSave, useT } from '../ui';
 
 /** Stored in Georgian, shown in both languages. */
@@ -16,7 +16,6 @@ const ALLERGENS: Record<string, Pair> = {
   'გლუტენი': ['Глютен', 'გლუტენი'], 'ლაქტოზა': ['Лактоза', 'ლაქტოზა'], 'კვერცხი': ['Яйца', 'კვერცხი'], 'თხილი/არაქისი': ['Орехи, арахис', 'თხილი/არაქისი'], 'თევზი': ['Рыба', 'თევზი'],
   'ზღვის პროდუქტები': ['Морепродукты', 'ზღვის პროდუქტები'], 'სოიო': ['Соя', 'სოიო'], 'სეზამი': ['Кунжут', 'სეზამი'], 'შაქრის გარეშე': ['Без сахара', 'შაქრის გარეშე'],
 };
-const GALLERY = ['syrniki-strawberry', 'chicken-ptitim', 'beef-demiglace-puree', 'fish-cheese-risotto', 'protein-pancakes', 'curd-casserole', 'meatloaf-bbq', 'cutlet-kasha', 'fish-cutlet-potato', 'fish-rice', 'chicken-roll-bulgur', 'chicken-cheese-buckwheat', 'orzo-shrimp', 'risotto-vegetables', 'pumpkin-bluecheese', 'bulgur-mushrooms', 'beetroot-salad', 'cream-cranberry', 'mousse-granola'].map(f => `/images/meals/${f}.webp`);
 const EXAMPLE = `{
   "name": { "ru": "Лосось с рисом", "ka": "ორაგული ბრინჯით", "en": "Salmon with rice" },
   "description": { "ru": "Запечённый лосось", "ka": "გამომცხვარი ორაგული" },
@@ -29,7 +28,7 @@ const EXAMPLE = `{
 
 const EMPTY: DishDraft = {
   nameKa: '', nameRu: '', nameEn: '', descKa: '', descRu: '', descEn: '', ingKa: '', ingRu: '', ingEn: '',
-  category: 'poultry', mealType: 'lunch', day: 'mon', cookingMethod: 'baked', calories: '', protein: '', fat: '', carbs: '', weight: '', cost: '', price: '', image: '', allergens: [], channels: ['site', 'pos'],
+  category: 'poultry', mealType: 'lunch', day: 'mon', cookingMethod: 'classic', calories: '', protein: '', fat: '', carbs: '', weight: '', cost: '', price: '', image: '', allergens: [], channels: ['site', 'pos'],
 };
 const fromDish = (d: AdminDish): DishDraft => ({
   nameKa: d.name.ka, nameRu: d.name.ru, nameEn: d.name.en, descKa: d.description.ka, descRu: d.description.ru, descEn: d.description.en,
@@ -47,7 +46,6 @@ export const DishForm: React.FC<{ dish?: AdminDish; fill?: Partial<DishDraft>; o
   const [d, setD] = useState<DishDraft>(() => ({ ...(dish ? fromDish(dish) : EMPTY), ...fill }));
   const [text, setText] = useState<'Ru' | 'Ka' | 'En'>(lang === 'ka' ? 'Ka' : 'Ru');
   const [json, setJson] = useState(false);
-  const [gallery, setGallery] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
   const file = useRef<HTMLInputElement>(null);
@@ -89,10 +87,12 @@ export const DishForm: React.FC<{ dish?: AdminDish; fill?: Partial<DishDraft>; o
     if (dish && (await ask({ title: t(`Удалить «${name(dish.name)}» из меню?`, `წავშალოთ «${name(dish.name)}» მენიუდან?`), text: t('Вернуть блюдо будет нельзя. Если оно нужно позже, поставьте его на СТОП.', 'კერძის აღდგენა შეუძლებელია. თუ მოგვიანებით დაგჭირდებათ, დააყენეთ სტოპზე.'), yes: t('Удалить блюдо', 'კერძის წაშლა'), danger: true })) && (await save(() => deleteDish(dish.id), t('Блюдо удалено', 'კერძი წაიშალა')))) onClose();
   };
 
-  const options = (map: Record<string, Pair>, current: string) => [...new Set([...Object.keys(map), current])].map(id => ({ id, label: pick(map, id, lang) }));
+  const options = (map: Record<string, Pair>, current: string) => [...new Set([...Object.keys(map).filter(k => k !== 'bake'), current])].map(id => ({ id, label: pick(map, id, lang) }));
   const price = Number(d.price) || 0;
   const cost = Number(d.cost) || 0;
   const numberField = (key: 'calories' | 'protein' | 'fat' | 'carbs' | 'weight', label: string) => <div className="ad-field half"><label htmlFor={`dish-${key}`}>{label}</label><NumberInput id={`dish-${key}`} required value={d[key]} onChange={v => set({ [key]: v })} /></div>;
+
+  const photo = photoOf({ id: dish?.id || '', image: d.image });
 
   return (
     <Modal wide title={dish ? name(dish.name) : t('Новое блюдо', 'ახალი კერძი')} onClose={onClose} footer={<>
@@ -121,23 +121,16 @@ export const DishForm: React.FC<{ dish?: AdminDish; fill?: Partial<DishDraft>; o
         </div>
 
         <div className="ad-photo">
-          <Thumb src={d.image} />
+          <Thumb src={photo} />
           <div>
             <div className="ad-row">
               <input ref={file} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={e => upload(e.target.files?.[0])} />
               <Btn busy={uploading} icon={<ImageUp size={17} aria-hidden />} onClick={() => file.current?.click()}>{t('Загрузить фото', 'ფოტოს ატვირთვა')}</Btn>
-              <Btn aria-expanded={gallery} onClick={() => setGallery(v => !v)}>{t('Выбрать из галереи', 'გალერეიდან არჩევა')}</Btn>
               {d.image && <Btn kind="quiet" onClick={() => set({ image: '' })}>{t('Убрать фото', 'ფოტოს მოხსნა')}</Btn>}
             </div>
-            <Field label={t('Или ссылка на фото', 'ან ფოტოს ბმული')}><input className="ad-input" value={d.image} onChange={e => set({ image: e.target.value })} placeholder="https://" /></Field>
+            <Field label={t('Или ссылка на фото', 'ან ფოტოს ბმული')} hint={photo && photo !== d.image ? t('Сейчас сайт показывает студийное фото. Загруженное его заменит.', 'ახლა საიტი სტუდიურ ფოტოს აჩვენებს. ატვირთული ჩაანაცვლებს.') : !photo && d.image ? t('Сохранена старая картинка другого блюда, сайт её не показывает.', 'შენახულია სხვა კერძის ძველი სურათი, საიტი მას არ აჩვენებს.') : undefined}><input className="ad-input" value={d.image} onChange={e => set({ image: e.target.value })} placeholder="https://" /></Field>
           </div>
         </div>
-        {gallery && <div className="ad-presets">{GALLERY.map((src, i) => (
-          <button key={src} type="button" aria-pressed={d.image === src} aria-label={t(`Фото ${i + 1}`, `ფოტო ${i + 1}`)} onClick={() => set({ image: src })}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={src} alt="" loading="lazy" />
-          </button>
-        ))}</div>}
 
         <div className="ad-form four">
           <Field label={t('Категория', 'კატეგორია')}><FieldSelect value={d.category} onChange={category => set({ category })} options={options(Object.fromEntries(Object.entries(CATEGORIES).filter(([k]) => k !== 'other')), d.category)} /></Field>

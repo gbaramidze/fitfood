@@ -18,6 +18,14 @@ const words = (v: unknown): string => {
   return Object.entries(v as Record<string, unknown>).map(([k, x]) => `${k}: ${words(x)}`).join('; ');
 };
 
+/** The site adds the point on the map to the comment; it is shown as a link. Only coordinates are taken from the text. */
+const OrderComment: React.FC<{ text: string }> = ({ text }) => {
+  const { t } = useT();
+  const at = /(?:\|\s*)?\p{Extended_Pictographic}\s*https:\/\/www\.google\.com\/maps\?q=(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/u.exec(text);
+  const rest = (at ? text.replace(at[0], '') : text).trim();
+  return <>{rest}{at && <a className="ad-sub" style={{ textDecoration: 'underline' }} href={`https://www.google.com/maps?q=${at[1]},${at[2]}`} target="_blank" rel="noreferrer">{t('Открыть на карте', 'რუკაზე გახსნა')}</a>}</>;
+};
+
 export const OrdersScreen: React.FC = () => {
   const { orders, state, reload, change } = useSiteOrders();
   const { setActiveTab } = useAdmin();
@@ -41,7 +49,7 @@ export const OrdersScreen: React.FC = () => {
 
   const payment = (o: SiteOrder) => <Badge tone={PAY_TONE[o.payment_status] || 'calm'}>{pick(ORDER_PAY_STATUS, o.payment_status, lang)}</Badge>;
   const cols: Col<SiteOrder>[] = [
-    { id: 'id', head: t('Заказ', 'შეკვეთა'), cell: o => <>{o.id}<span className="ad-sub">{timeName(o.created_at, lang)}</span></>, sort: o => o.created_at },
+    { id: 'id', head: t('Заказ', 'შეკვეთა'), tight: true, cell: o => <>{o.id}<span className="ad-sub">{timeName(o.created_at, lang)}</span></>, sort: o => o.created_at },
     { id: 'status', head: t('Состояние', 'სტატუსი'), cell: o => <Badge tone={TONE[o.status] || 'calm'}>{pick(ORDER_STATUS, o.status, lang)}</Badge>, sort: o => o.status },
     { id: 'client', head: t('Клиент', 'კლიენტი'), cell: o => <>{o.customer_name}<span className="ad-sub">{o.phone}</span></>, sort: o => o.customer_name },
     { id: 'ration', head: t('Рацион', 'რაციონი'), cell: o => <>{num(o.calories)} {t('ккал', 'კკალ')}, {o.days} {t('дн.', 'დღე')}<span className="ad-sub">{t(`с ${dayName(o.start_date, lang)}`, `${dayName(o.start_date, lang)}-დან`)}</span></>, sort: o => o.start_date },
@@ -81,7 +89,7 @@ export const OrdersScreen: React.FC = () => {
             <Seg label={t('Состояние', 'სტატუსი')} value={status} onChange={setStatus} options={[{ id: 'all', label: t('Все', 'ყველა'), count: orders.length }, ...Object.keys(ORDER_STATUS).map(id => ({ id, label: pick(ORDER_STATUS, id, lang), count: orders.filter(o => o.status === id).length }))]} />
             <SearchBox value={query} onChange={setQuery} placeholder={t('Имя, телефон или номер', 'სახელი, ტელეფონი ან ნომერი')} />
           </div></div>
-          <Table label={t('Заказы сайта', 'საიტის შეკვეთები')} cols={cols} rows={shown} rowKey={o => o.id} onRow={o => setOpenId(o.id)} rowLabel={o => t(`Открыть заказ ${o.id}`, `შეკვეთის გახსნა ${o.id}`)}
+          <Table cards label={t('Заказы сайта', 'საიტის შეკვეთები')} cols={cols} rows={shown} rowKey={o => o.id} onRow={o => setOpenId(o.id)} rowLabel={o => t(`Открыть заказ ${o.id}`, `შეკვეთის გახსნა ${o.id}`)}
             empty={orders.length === 0 ? <Empty title={t('Заказов с сайта пока нет', 'საიტიდან შეკვეთები ჯერ არ არის')} text={t('Как только клиент оформит рацион, заказ появится здесь.', 'როგორც კი კლიენტი რაციონს შეუკვეთავს, შეკვეთა აქ გამოჩნდება.')} /> : <Empty title={t('Таких заказов нет', 'ასეთი შეკვეთა არ არის')} action={<Btn onClick={() => { setStatus('all'); setQuery(''); }}>{t('Показать все', 'ყველას ჩვენება')}</Btn>} />} />
         </Card>
       </>}
@@ -103,7 +111,7 @@ export const OrdersScreen: React.FC = () => {
             <div><dt>{t('Первая доставка', 'პირველი მიწოდება')}</dt><dd>{dayName(open.start_date, lang, 'weekday')}{slot(open) && `, ${slot(open)}`}</dd></div>
             {words(open.stop_list) && <div><dt>{t('Не класть', 'არ ჩავდოთ')}</dt><dd>{words(open.stop_list)}</dd></div>}
             {words(open.swaps) && <div><dt>{t('Замены блюд', 'კერძების შეცვლა')}</dt><dd>{words(open.swaps)}</dd></div>}
-            {open.comment && <div><dt>{t('Комментарий', 'კომენტარი')}</dt><dd>{open.comment}</dd></div>}
+            {open.comment && <div><dt>{t('Комментарий', 'კომენტარი')}</dt><dd><OrderComment text={open.comment} /></dd></div>}
             <div><dt>{t('Оплата', 'გადახდა')}</dt><dd>{pick(ORDER_PAY_METHOD, open.payment_method, lang)}{open.pay_point_id && <span className="ad-sub">{hallName(open.pay_point_id)}</span>}{open.payment_code && <span className="ad-sub">{t('код', 'კოდი')} {open.payment_code}</span>}{open.paid_at && <span className="ad-sub">{timeName(open.paid_at, lang)}</span>}</dd></div>
             <div><dt>{t('Доставка', 'მიწოდება')}</dt><dd>{Number(open.delivery_fee) ? exact(Number(open.delivery_fee)) : t('бесплатно', 'უფასო')}</dd></div>
             <div className="total"><dt>{t('Сумма', 'თანხა')}</dt><dd>{exact(Number(open.total))}</dd></div>

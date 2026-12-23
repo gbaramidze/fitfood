@@ -8,7 +8,7 @@ import { buildReport, hasFullHistory, previousReport, type DishRow, type Report 
 import { changePct, eachDay, inRange, previousRange, rangeLength, weekdayOf } from '@/lib/admin/time';
 import { downloadXlsx, type Cell, type Sheet } from '@/lib/admin/xlsx';
 import { Bars, Columns, type Column } from '../charts';
-import { DishCell, useNames } from '../data';
+import { DishCell, costDoubt, useNames } from '../data';
 import { Badge, Btn, Card, Delta, Empty, Note, Page, PeriodPicker, SearchBox, Seg, Select, Stat, Table, rangeName, rangeOf, startPeriod, useT, type Col } from '../ui';
 
 type Tab = 'days' | 'points' | 'dishes' | 'discounts' | 'writeoffs' | 'margin' | 'payments';
@@ -96,6 +96,7 @@ export const ReportsScreen: React.FC = () => {
     { id: 'wo', head: t('Списано', 'ჩამოწერილი'), num: true, cell: d => num(d.writtenOff), sort: d => d.writtenOff, foot: num(dishRows.reduce((a, d) => a + d.writtenOff, 0)) },
   ];
 
+  const tooCostly = dishes.filter(d => d.costPrice > 0 && costDoubt(d) && r.dishes.some(x => x.key === d.id && x.units > 0)).map(d => name(d.name));
   const lost = r.dishes.filter(d => d.writtenOff > 0).sort((a, b) => b.writtenOff - a.writtenOff);
 
   // ---- Excel: every report of the chosen period on its own sheet ----
@@ -210,6 +211,7 @@ export const ReportsScreen: React.FC = () => {
           </>}
 
           {tab === 'margin' && <>
+            {tooCostly.length > 0 && <Note tone="warn">{t(`Прибыль может быть неверной: у этих позиций себестоимость не меньше цены: ${tooCostly.join(', ')}. Исправьте её в «Меню и СТОП».`, `მოგება შეიძლება არასწორი იყოს: ამ პოზიციების თვითღირებულება ფასზე ნაკლები არ არის: ${tooCostly.join(', ')}. შეასწორეთ «მენიუ და სტოპში».`)}</Note>}
             {r.revenueWithoutCost > 0 && <Note tone="warn">{t(`У части блюд не указана себестоимость (выручка ${money(r.revenueWithoutCost, 0)}). Пока её нет, прибыль выглядит больше настоящей. Себестоимость вносится в «Меню и СТОП».`, `ზოგ კერძს თვითღირებულება არ აქვს მითითებული (შემოსავალი ${money(r.revenueWithoutCost, 0)}). სანამ არ შეივსება, მოგება რეალურზე მეტი ჩანს. შეავსეთ «მენიუ და სტოპში».`)}</Note>}
             <div className="ad-grid two">
               <Card title={t('Что осталось от выручки', 'რა დარჩა შემოსავლიდან')}>

@@ -99,7 +99,7 @@ export const ClientsScreen: React.FC = () => {
             <Seg<KitchenClientStatus | 'all'> label={t('Состояние', 'სტატუსი')} value={status} onChange={setStatus} options={[...(['active', 'paused', 'completed'] as const).map(id => ({ id, label: pick(CLIENT_STATUS, id, lang), count: list.filter(c => c.status === id).length })), { id: 'all', label: t('Все', 'ყველა'), count: list.length }]} />
             <SearchBox value={query} onChange={setQuery} placeholder={t('Имя, телефон, адрес', 'სახელი, ტელეფონი, მისამართი')} />
           </div></div>
-          <Table label={t('Клиенты', 'კლიენტები')} cols={cols} rows={shown} rowKey={c => c.id} onRow={c => setDraft(toDraft(c))} rowLabel={c => t(`Изменить: ${c.clientName}`, `შეცვლა: ${c.clientName}`)}
+          <Table cards label={t('Клиенты', 'კლიენტები')} cols={cols} rows={shown} rowKey={c => c.id} onRow={c => setDraft(toDraft(c))} rowLabel={c => t(`Изменить: ${c.clientName}`, `შეცვლა: ${c.clientName}`)}
             empty={<Empty title={list.length ? t('Таких клиентов нет', 'ასეთი კლიენტი არ არის') : t('Клиентов пока нет', 'კლიენტები ჯერ არ არის')} action={list.length ? <Btn onClick={() => { setStatus('all'); setQuery(''); }}>{t('Показать всех', 'ყველას ჩვენება')}</Btn> : undefined} />} />
         </Card>
       )}

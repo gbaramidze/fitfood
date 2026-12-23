@@ -5,6 +5,7 @@ import { UtensilsCrossed } from 'lucide-react';
 import { useAdmin } from '@/context/AdminContext';
 import { computeKitchenPlan, type KitchenItem, type KitchenPlan } from '@/lib/kitchenPlanHelper';
 import { CATEGORIES } from '@/lib/admin/labels';
+import { dishImage, isCutout } from '@/data/dishPhotos';
 import type { AdminDish } from '@/types/admin';
 import { todayKey, useT } from './ui';
 
@@ -27,17 +28,23 @@ export function useActiveHalls() {
 }
 
 export const Thumb: React.FC<{ src?: string }> = ({ src }) => (
-  <span className="ad-thumb" aria-hidden>
+  <span className={`ad-thumb${isCutout(src) ? ' cutout' : ''}`} aria-hidden>
     {/* eslint-disable-next-line @next/next/no-img-element */}
     {src ? <img src={src} alt="" loading="lazy" decoding="async" /> : <UtensilsCrossed size={17} />}
   </span>
 );
 
+/** The photo the site shows: an uploaded one or the studio one. Empty when there is only an old stand-in. */
+export const photoOf = (d: Pick<AdminDish, 'id' | 'image'>) => dishImage(d.id, d.image);
+
+/** No cost price, or one that is not below the price: profit counted from it would be wrong. */
+export const costDoubt = (d: Pick<AdminDish, 'costPrice' | 'retailPrice'>) => !d.costPrice || (d.retailPrice > 0 && d.costPrice >= d.retailPrice);
+
 export const DishCell: React.FC<{ dish?: AdminDish; name?: string; sub?: React.ReactNode }> = ({ dish, name, sub }) => {
   const { name: nameOf, p } = useT();
   return (
     <span className="ad-dish">
-      <Thumb src={dish?.image} />
+      <Thumb src={dish && photoOf(dish)} />
       <span>{nameOf(dish?.name, name)}<small>{sub ?? p(CATEGORIES[dish?.category || 'other'], dish?.category)}</small></span>
     </span>
   );
@@ -67,17 +74,23 @@ export function useNeed(plan: KitchenPlan | null) {
   return useMemo(() => Object.fromEntries((plan?.halls || []).map(h => [h.pointId, Object.fromEntries(h.items.map(i => [i.productId || i.key, neededPortions(i)]))])), [plan]);
 }
 
-/** Why the plan cooks less of a dish than it usually sells. */
+/** Dishes just put on sale: the plan sends a few portions as a trial. */
+export function useFreshDishes(plan: KitchenPlan | null) {
+  return useMemo(() => new Set((plan?.halls || []).flatMap(h => h.items.filter(i => i.isNew).map(i => i.productId || i.key))), [plan]);
+}
+
+/** Why the plan cooks less of a dish than it usually sells, over the halls that are shown. */
 export function useSpoilText() {
   const { t } = useT();
-  return (i: KitchenItem): string => {
-    const s = i.spoilage;
+  return useCallback((items: KitchenItem[]): string => {
+    const risky = items.filter(i => i.spoilage.level !== 'none');
+    const wasted = risky.reduce((a, i) => a + i.spoilage.wastedUnits, 0);
+    const streak = risky.length === items.length ? Math.min(...risky.map(i => i.spoilage.unsoldStreak)) : 0; // unsold everywhere
     const out: string[] = [];
-    if (s.level === 'none') return '';
-    if (s.wastedUnits > 0) out.push(t(`за 14 дней списано ${s.wastedUnits}`, `14 დღეში ჩამოიწერა ${s.wastedUnits}`));
-    if (s.unsoldStreak > 0) out.push(t(`не продаётся ${s.unsoldStreak} дн.`, `არ იყიდება ${s.unsoldStreak} დღე`));
+    if (wasted > 0) out.push(t(`за 14 дней списано ${wasted}`, `14 დღეში ჩამოიწერა ${wasted}`));
+    if (Number.isFinite(streak) && streak > 0) out.push(t(`не продаётся ${streak} дн.`, `არ იყიდება ${streak} დღე`));
     return out.join(', ');
-  };
+  }, [t]);
 }
 
 // ---------- orders from the site ----------

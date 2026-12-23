@@ -36,12 +36,19 @@ export function passwordMatches(input: unknown, fingerprint: string, serverKey: 
 /** A few characters that tell whether a server has the key the password was set with. */
 export const keyMark = (serverKey: string) => createHash('sha256').update(`fitfood-admin-key:${serverKey}`).digest('hex').slice(0, 8);
 
-/** Slows down guessing: after MAX_TRIES wrong passwords an address waits. Kept in memory, per server instance. */
-const MAX_TRIES = 5;
+/** The address our own proxy saw: it adds it at the end, everything before that can be made up by the visitor. */
+export const callerAddress = (forwardedFor: string | null) => (forwardedFor || '').split(',').pop()!.trim() || 'unknown';
+
+/** Slows down guessing: after `maxTries` wrong passwords an address waits. Kept in memory, per server instance. */
 const LOCK_MS = 15 * 60_000;
 
 export class LoginLimiter {
   private tries = new Map<string, { count: number; until: number }>();
+  private maxTries: number;
+
+  constructor(maxTries = 5) {
+    this.maxTries = maxTries;
+  }
 
   /** Seconds left to wait, 0 when a try is allowed. */
   waitSeconds(address: string, now = Date.now()): number {
@@ -50,7 +57,7 @@ export class LoginLimiter {
       if (t) this.tries.delete(address);
       return 0;
     }
-    return t.count >= MAX_TRIES ? Math.ceil((t.until - now) / 1000) : 0;
+    return t.count >= this.maxTries ? Math.ceil((t.until - now) / 1000) : 0;
   }
 
   fail(address: string, now = Date.now()): void {

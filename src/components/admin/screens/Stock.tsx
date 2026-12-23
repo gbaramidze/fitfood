@@ -7,12 +7,13 @@ import { CATEGORIES, num, type Pair } from '@/lib/admin/labels';
 import { addDays } from '@/lib/admin/time';
 import { isDishOnSale } from '@/lib/salesForecastHelper';
 import type { AdminDish } from '@/types/admin';
-import { DishCell, useActiveHalls, useKitchenPlan, useNames, useNeed } from '../data';
+import { DishCell, useActiveHalls, useFreshDishes, useKitchenPlan, useNames, useNeed } from '../data';
 import { Badge, Btn, Card, Empty, Field, Modal, NumberInput, Page, SearchBox, Seg, Select, Stat, Table, todayKey, useSave, useT, type Col, type Tone } from '../ui';
 
 const STATE: Record<StockState, { label: Pair; tone: Tone }> = {
   out: { label: ['Закончилось', 'დამთავრდა'], tone: 'bad' },
   low: { label: ['Не хватит', 'არ ეყოფა'], tone: 'warn' },
+  new: { label: ['Новинка, привезти', 'ახალი, მისატანია'], tone: 'info' },
   ok: { label: ['Хватает', 'საკმარისია'], tone: 'good' },
   stopped: { label: ['СТОП', 'სტოპი'], tone: 'bad' },
   idle: { label: ['Нет в залах', 'დარბაზში არ არის'], tone: 'calm' },
@@ -26,7 +27,7 @@ export const StopButton: React.FC<{ dish: AdminDish }> = ({ dish }) => {
   const run = () => save(
     () => setDishStopped(dish.id, !dish.stopped),
     dish.stopped ? t(`«${name(dish.name)}» снова в продаже`, `«${name(dish.name)}» ისევ იყიდება`) : t(`«${name(dish.name)}» на СТОП`, `«${name(dish.name)}» სტოპზეა`),
-    t('СТОП не сохранился. Нужно один раз выполнить supabase/add_dish_stop.sql в Supabase.', 'სტოპი არ შეინახა. Supabase-ში ერთხელ უნდა გაეშვას supabase/add_dish_stop.sql.')
+    t('Не сохранилось. Проверьте интернет и нажмите ещё раз.', 'არ შეინახა. შეამოწმეთ ინტერნეტი და სცადეთ თავიდან.')
   );
   return <Btn small kind={dish.stopped ? 'primary' : 'danger'} busy={busy} onClick={run}>{dish.stopped ? t('Вернуть', 'დაბრუნება') : t('СТОП', 'სტოპი')}</Btn>;
 };
@@ -41,13 +42,14 @@ export const StockScreen: React.FC = () => {
   const { busy, save } = useSave();
   const plan = useKitchenPlan(addDays(todayKey(), 1));
   const need = useNeed(plan);
+  const fresh = useFreshDishes(plan);
   const [view, setView] = useState<View>('halls');
   const [state, setState] = useState<StockState | 'all'>('all');
   const [category, setCategory] = useState('all');
   const [query, setQuery] = useState('');
   const [edit, setEdit] = useState<{ dish: AdminDish; pointId: string; value: string } | null>(null);
 
-  const rows = useMemo(() => buildAvailability({ dishes, points, stocks, need }), [dishes, points, stocks, need]);
+  const rows = useMemo(() => buildAvailability({ dishes, points, stocks, need, fresh }), [dishes, points, stocks, need, fresh]);
   const count = (s: StockState) => rows.filter(r => r.state === s).length;
   const siteDishes = dishes.filter(d => d.category !== 'drinks' && (!d.targetChannels?.length || d.targetChannels.includes('site')));
   const drinks = dishes.filter(d => d.category === 'drinks');
@@ -64,7 +66,7 @@ export const StockScreen: React.FC = () => {
   );
 
   const cols: Col<StockRow>[] = [
-    { id: 'dish', head: t('Блюдо', 'კერძი'), cell: r => <DishCell dish={r.dish} />, sort: r => name(r.dish.name) },
+    { id: 'dish', head: t('Блюдо', 'კერძი'), cell: r => <DishCell dish={r.dish} sub={fresh.has(r.dish.id) ? t(`${p(CATEGORIES[r.dish.category], r.dish.category)}, новинка`, `${p(CATEGORIES[r.dish.category], r.dish.category)}, ახალი`) : undefined} />, sort: r => name(r.dish.name) },
     { id: 'state', head: t('Состояние', 'მდგომარეობა'), cell: r => <Badge tone={STATE[r.state].tone}>{p(STATE[r.state].label)}</Badge>, sort: r => Object.keys(STATE).indexOf(r.state) },
     ...halls.map((h, i): Col<StockRow> => ({ id: h.id, head: name(h.name), num: true, cell: r => stockCell(r.dish, h.id, r.cells[i].stock, r.cells[i].need, r.cells[i].state), sort: r => r.cells[i].stock })),
     { id: 'need', head: t('Нужно до завтра', 'საჭიროა ხვალამდე'), num: true, cell: r => num(r.need), sort: r => r.need },
@@ -96,10 +98,10 @@ export const StockScreen: React.FC = () => {
           </div>
         </div>
         {view === 'halls' && (!plan ? <div className="ad-skeleton tall" /> : (
-          <Table label={t('Остатки по залам', 'ნაშთები დარბაზებში')} cols={cols} rows={shown} rowKey={r => r.dish.id} pageSize={100} empty={<Empty title={t('Таких блюд нет', 'ასეთი კერძი არ არის')} action={<Btn onClick={() => { setState('all'); setCategory('all'); setQuery(''); }}>{t('Показать все', 'ყველას ჩვენება')}</Btn>} />} />
+          <Table cards label={t('Остатки по залам', 'ნაშთები დარბაზებში')} cols={cols} rows={shown} rowKey={r => r.dish.id} pageSize={100} empty={<Empty title={t('Таких блюд нет', 'ასეთი კერძი არ არის')} action={<Btn onClick={() => { setState('all'); setCategory('all'); setQuery(''); }}>{t('Показать все', 'ყველას ჩვენება')}</Btn>} />} />
         ))}
         {view === 'site' && (
-          <Table<AdminDish>
+          <Table<AdminDish> cards
             label={t('Блюда на сайте', 'კერძები საიტზე')} rows={siteDishes.filter(match)} rowKey={d => d.id} pageSize={100}
             empty={<Empty title={t('Таких блюд нет', 'ასეთი კერძი არ არის')} />}
             cols={[
@@ -111,7 +113,7 @@ export const StockScreen: React.FC = () => {
           />
         )}
         {view === 'drinks' && (
-          <Table<AdminDish>
+          <Table<AdminDish> cards
             label={t('Напитки', 'სასმელები')} rows={drinks.filter(match)} rowKey={d => d.id} empty={<Empty title={t('Напитков нет', 'სასმელი არ არის')} />}
             cols={[
               { id: 'dish', head: t('Напиток', 'სასმელი'), cell: d => <DishCell dish={d} sub={t('остаток не считается', 'ნაშთი არ ითვლება')} />, sort: d => name(d.name) },

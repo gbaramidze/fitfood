@@ -98,7 +98,7 @@ export const Columns: React.FC<{ data: Column[]; format: (v: number) => string; 
                 <g key={c.key}>
                   {bh > 0 && <path d={`M${x},${PAD.top + h}V${PAD.top + h - bh + r}q0,${-r} ${r},${-r}h${bar - 2 * r}q${r},0 ${r},${r}V${PAD.top + h}Z`} fill={SERIES.main} />}
                   {beforeName && c.before !== undefined && c.before > 0 && <line x1={cx - Math.min(slot / 2 - 1, bar / 2 + 3)} x2={cx + Math.min(slot / 2 - 1, bar / 2 + 3)} y1={y(c.before)} y2={y(c.before)} className="before" />}
-                  {i % every === 0 && <text x={cx} y={height - 7} textAnchor="middle">{c.label}</text>}
+                  {i % every === 0 && <text x={cx + 24 > width ? width : cx} y={height - 7} textAnchor={cx + 24 > width ? 'end' : 'middle'}>{c.label}</text>}
                 </g>
               );
             })}
@@ -145,7 +145,7 @@ export const Lines: React.FC<{ data: { key: string; label: string; title: string
                 <text x={PAD.left - 8} y={y(v) + 4} textAnchor="end">{short(v)}</text>
               </g>
             ))}
-            {data.map((c, i) => i % every === 0 && <text key={c.key} x={x(i)} y={height - 7} textAnchor="middle">{c.label}</text>)}
+            {data.map((c, i) => i % every === 0 && <text key={c.key} x={x(i) + 24 > width ? width : x(i)} y={height - 7} textAnchor={x(i) + 24 > width ? 'end' : 'middle'}>{c.label}</text>)}
             {on !== null && <line x1={x(on)} x2={x(on)} y1={PAD.top} y2={PAD.top + h} className="cross" />}
             <path d={path('b')} fill="none" stroke={SERIES.second} strokeWidth={2} strokeDasharray="6 4" strokeLinejoin="round" />
             <path d={path('a')} fill="none" stroke={SERIES.main} strokeWidth={2} strokeLinejoin="round" />

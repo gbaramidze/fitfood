@@ -79,7 +79,7 @@ export const TransfersScreen: React.FC = () => {
             <SearchBox value={query} onChange={setQuery} placeholder={t('Найти блюдо', 'კერძის ძებნა')} />
           </div>
         </div>
-        <Table label={t('Что везём', 'რა მიგვაქვს')} cols={cols} rows={shown} rowKey={d => d.id} pageSize={100} empty={<Empty title={onlyChosen === 'chosen' ? t('Пока ничего не выбрано', 'ჯერ არაფერია არჩეული') : t('Таких блюд нет', 'ასეთი კერძი არ არის')} />} />
+        <Table cards label={t('Что везём', 'რა მიგვაქვს')} cols={cols} rows={shown} rowKey={d => d.id} pageSize={100} empty={<Empty title={onlyChosen === 'chosen' ? t('Пока ничего не выбрано', 'ჯერ არაფერია არჩეული') : t('Таких блюд нет', 'ასეთი კერძი არ არის')} />} />
       </Card>
       <Card>
         <div className="ad-grid side" style={{ alignItems: 'end' }}>
@@ -91,7 +91,7 @@ export const TransfersScreen: React.FC = () => {
         </div>
       </Card>
       <Card flush title={t('История поставок', 'მიწოდებების ისტორია')}>
-        <Table label={t('История поставок', 'მიწოდებების ისტორია')} cols={history} rows={transfers} rowKey={x => x.id} pageSize={20} onRow={setOpen} rowLabel={x => t(`Открыть поставку ${x.transferNumber}`, `მიწოდების გახსნა ${x.transferNumber}`)} empty={<Empty title={t('Поставок ещё не было', 'მიწოდება ჯერ არ ყოფილა')} />} />
+        <Table cards label={t('История поставок', 'მიწოდებების ისტორია')} cols={history} rows={transfers} rowKey={x => x.id} pageSize={20} onRow={setOpen} rowLabel={x => t(`Открыть поставку ${x.transferNumber}`, `მიწოდების გახსნა ${x.transferNumber}`)} empty={<Empty title={t('Поставок ещё не было', 'მიწოდება ჯერ არ ყოფილა')} />} />
       </Card>
       {open && (
         <Modal title={hallName(open.pointId)} sub={`${timeName(open.dispatchedAt, lang)}, ${open.transferNumber}`} onClose={() => setOpen(null)}>

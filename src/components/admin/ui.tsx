@@ -221,6 +221,10 @@ export interface Col<T> {
   /** makes the column sortable */
   sort?: (r: T) => number | string;
   num?: boolean;
+  /** never wrap: numbers of receipts and orders */
+  tight?: boolean;
+  /** on a phone card this value takes the whole width */
+  wide?: boolean;
   foot?: React.ReactNode;
 }
 
@@ -234,9 +238,11 @@ interface TableProps<T> {
   rowLabel?: (r: T) => string;
   rowClass?: (r: T) => string;
   label: string;
+  /** on a phone every row becomes a small card, so nothing hides behind the edge */
+  cards?: boolean;
 }
 
-export function Table<T>({ cols, rows, rowKey, empty, pageSize = 50, onRow, rowLabel, rowClass, label }: TableProps<T>) {
+export function Table<T>({ cols, rows, rowKey, empty, pageSize = 50, onRow, rowLabel, rowClass, label, cards }: TableProps<T>) {
   const { t } = useT();
   const [sort, setSort] = useState<{ id: string; down: boolean } | null>(null);
   const [page, setPage] = useState(0);
@@ -260,7 +266,7 @@ export function Table<T>({ cols, rows, rowKey, empty, pageSize = 50, onRow, rowL
   return (
     <>
       <div className="ad-table-wrap" tabIndex={0} role="region" aria-label={label}>
-        <table className="ad-table">
+        <table className={`ad-table${cards ? ' cards' : ''}`}>
           <thead>
             <tr>
               {cols.map(c => {
@@ -282,7 +288,7 @@ export function Table<T>({ cols, rows, rowKey, empty, pageSize = 50, onRow, rowL
             {shown.map(r => (
               <tr key={rowKey(r)} className={`${onRow ? 'link' : ''}${rowClass ? ` ${rowClass(r)}` : ''}`} onClick={onRow ? () => onRow(r) : undefined}>
                 {cols.map((c, i) => (
-                  <td key={c.id} className={c.num ? 'num' : undefined}>
+                  <td key={c.id} className={[c.num && 'num', c.tight && 'tight', c.wide && 'wide'].filter(Boolean).join(' ') || undefined} data-label={c.head || undefined}>
                     {i === 0 && onRow ? <button type="button" className="ad-row-open" aria-label={rowLabel?.(r)} onClick={e => { e.stopPropagation(); onRow(r); }}>{c.cell(r)}</button> : c.cell(r)}
                   </td>
                 ))}
@@ -290,7 +296,7 @@ export function Table<T>({ cols, rows, rowKey, empty, pageSize = 50, onRow, rowL
             ))}
           </tbody>
           {cols.some(c => c.foot !== undefined) && (
-            <tfoot><tr>{cols.map(c => <td key={c.id} className={c.num ? 'num' : undefined}>{c.foot}</td>)}</tr></tfoot>
+            <tfoot><tr>{cols.map(c => <td key={c.id} className={c.num ? 'num' : undefined} data-label={c.head || undefined}>{c.foot}</td>)}</tr></tfoot>
           )}
         </table>
       </div>

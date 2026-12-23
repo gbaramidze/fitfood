@@ -1,5 +1,6 @@
 import type { PartnerPoint, PartnerSale, PartnerSaleItem, PartnerWriteOff } from '@/types/partner';
 import type { AdminDish } from '@/types/admin';
+import { WRITE_OFF_REASONS } from './labels.ts';
 import { addDays, eachDay, inRange, previousRange, rangeLength, tbDayKey, tbHour, weekdayOf, type DayRange } from './time.ts';
 
 /**
@@ -51,7 +52,8 @@ export interface Report {
   dishes: DishRow[];
   payments: Group[];
   discounts: (Group & { given: number })[];
-  writeOffs: { key: string; name: string; units: number; cost: number }[];
+  /** by reason; the same portions by dish are in dishes[].writtenOff */
+  writeOffs: { key: string; units: number; cost: number }[];
 }
 
 export interface ReportInput {
@@ -204,10 +206,11 @@ export function buildReport({ sales, writeOffs, dishes, points, range, pointId }
     row.writtenOff += qty;
     days.get(dayKey)!.writtenOff += qty;
     pointRow(w.pointId).writtenOff += qty;
-    const x = wasted.get(row.key) || { key: row.key, name: row.name, units: 0, cost: 0 };
+    const reason = WRITE_OFF_REASONS[w.reason] ? w.reason : 'other';
+    const x = wasted.get(reason) || { key: reason, units: 0, cost: 0 };
     x.units += qty;
     x.cost += cost;
-    wasted.set(row.key, x);
+    wasted.set(reason, x);
   });
 
   const dayList = Array.from(days.values());

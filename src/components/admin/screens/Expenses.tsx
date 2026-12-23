@@ -68,7 +68,7 @@ const Expenses: React.FC<{ adding: boolean; done: () => void }> = ({ adding, don
       <div className="ad-tools"><PeriodPicker value={period} onChange={setPeriod} /></div>
       <div className={byCategory.length ? 'ad-grid side' : 'ad-grid'}>
         <Card flush title={rangeName(range, lang)} sub={t(`Всего ${money(total)}`, `სულ ${money(total)}`)}>
-          <Table label={t('Расходы', 'ხარჯები')} cols={cols} rows={rows} rowKey={e => e.id} onRow={e => setDraft({ ...e, amount: String(e.amount) })} rowLabel={e => t(`Изменить: ${e.title}`, `შეცვლა: ${e.title}`)}
+          <Table cards label={t('Расходы', 'ხარჯები')} cols={cols} rows={rows} rowKey={e => e.id} onRow={e => setDraft({ ...e, amount: String(e.amount) })} rowLabel={e => t(`Изменить: ${e.title}`, `შეცვლა: ${e.title}`)}
             empty={<Empty title={t('Расходов за эти даты нет', 'ამ თარიღებში ხარჯები არ არის')} text={t('Записывайте аренду, коммунальные, рекламу: они вычтутся из прибыли в «Отчётах».', 'ჩაწერეთ იჯარა, კომუნალური, რეკლამა: ისინი «ანგარიშებში» მოგებას გამოაკლდება.')} />} />
         </Card>
         {byCategory.length > 0 && <Card title={t('На что ушло', 'რაში დაიხარჯა')}><Bars rows={byCategory} format={v => money(v)} /></Card>}
@@ -156,7 +156,7 @@ const Salaries: React.FC<{ adding: boolean; done: () => void }> = ({ adding, don
         {cooks.length > 0 ? <div className="ad-row" style={{ marginTop: 12 }}>{cooks.map(s => <Btn key={s.id} disabled={busy || cook.cookCommission <= 0} onClick={() => giveBonus(s)}>{t(`Записать бонус: ${s.employeeName}`, `ბონუსის ჩაწერა: ${s.employeeName}`)}</Btn>)}</div> : <p className="ad-muted" style={{ marginTop: 10 }}>{t('Добавьте повара в ведомость, чтобы записать ему бонус.', 'ბონუსის ჩასაწერად დაამატეთ მზარეული უწყისში.')}</p>}
       </Card>
       <Card flush title={t('Ведомость', 'უწყისი')}>
-        <Table label={t('Зарплаты', 'ხელფასები')} cols={cols} rows={salaries} rowKey={s => s.id} onRow={s => setDraft({ ...s, monthlySalary: text(s.monthlySalary), shiftsCount: text(s.shiftsCount), bonus: text(s.bonus), deductions: text(s.deductions) })} rowLabel={s => t(`Изменить: ${s.employeeName}`, `შეცვლა: ${s.employeeName}`)} empty={<Empty title={t('Ведомость пустая', 'უწყისი ცარიელია')} text={t('Добавьте сотрудников кнопкой наверху.', 'დაამატეთ თანამშრომლები ზედა ღილაკით.')} />} />
+        <Table cards label={t('Зарплаты', 'ხელფასები')} cols={cols} rows={salaries} rowKey={s => s.id} onRow={s => setDraft({ ...s, monthlySalary: text(s.monthlySalary), shiftsCount: text(s.shiftsCount), bonus: text(s.bonus), deductions: text(s.deductions) })} rowLabel={s => t(`Изменить: ${s.employeeName}`, `შეცვლა: ${s.employeeName}`)} empty={<Empty title={t('Ведомость пустая', 'უწყისი ცარიელია')} text={t('Добавьте сотрудников кнопкой наверху.', 'დაამატეთ თანამშრომლები ზედა ღილაკით.')} />} />
       </Card>
       {d && (
         <Modal title={d.id ? d.employeeName : t('Новый сотрудник', 'ახალი თანამშრომელი')} onClose={close} footer={<>

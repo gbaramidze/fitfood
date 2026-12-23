@@ -1,16 +1,16 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { Ban, ChevronRight, CircleDollarSign, PackageX, ShoppingBag, TrendingDown, TriangleAlert } from 'lucide-react';
+import { Ban, ChevronRight, Sparkles, CircleDollarSign, PackageX, ShoppingBag, TrendingDown, TriangleAlert } from 'lucide-react';
 import { useAdmin, type AdminTab } from '@/context/AdminContext';
 import { buildAvailability } from '@/lib/admin/availability';
 import { demandRange } from '@/lib/admin/demand';
 import { dayName, money, num, plural, weekdayName } from '@/lib/admin/labels';
 import { buildReport, hasFullHistory, previousReport } from '@/lib/admin/reports';
-import { addDays, changePct, eachDay, previousRange, weekdayOf } from '@/lib/admin/time';
+import { addDays, changePct, eachDay, inRange, previousRange, tbDayKey, weekdayOf } from '@/lib/admin/time';
 import { computeSalesForecast } from '@/lib/salesForecastHelper';
 import { Bars, Columns } from '../charts';
-import { toDate, useKitchenPlan, useNames, useNeed, useSiteOrders } from '../data';
+import { costDoubt, toDate, useFreshDishes, useKitchenPlan, useNames, useNeed, useSiteOrders } from '../data';
 import { Btn, Card, Delta, Empty, Page, PeriodPicker, Seg, Stat, rangeName, rangeOf, startPeriod, todayKey, useT } from '../ui';
 
 export const OverviewScreen: React.FC = () => {
@@ -33,33 +33,38 @@ export const OverviewScreen: React.FC = () => {
 
   const plan = useKitchenPlan(tomorrow);
   const need = useNeed(plan);
+  const fresh = useFreshDishes(plan);
   const forecast = useMemo(() => {
     const expected = computeSalesForecast(sales, points, dishes, toDate(tomorrow), preorders).points.reduce((a, p) => a + p.items.reduce((b, i) => b + i.avgQuantity, 0), 0);
     return { expected, range: demandRange(expected) };
   }, [sales, points, dishes, preorders, tomorrow]);
 
   const site = useMemo(() => {
-    const inPeriod = orders.filter(o => o.payment_status === 'paid' && o.status !== 'cancelled' && (o.paid_at || o.created_at).slice(0, 10) >= range.from && (o.paid_at || o.created_at).slice(0, 10) <= range.to);
+    const inPeriod = orders.filter(o => o.payment_status === 'paid' && o.status !== 'cancelled' && inRange(tbDayKey(o.paid_at || o.created_at), { from: range.from, to: range.to }));
     return { fresh: orders.filter(o => o.status === 'new').length, paid: inPeriod.length, revenue: inPeriod.reduce((a, o) => a + Number(o.paid_amount ?? o.total ?? 0), 0) };
   }, [orders, range.from, range.to]);
 
   const alerts = useMemo(() => {
-    const rows = plan ? buildAvailability({ dishes, points, stocks, need }) : [];
+    const rows = plan ? buildAvailability({ dishes, points, stocks, need, fresh }) : [];
     const names = (list: { dish: { id: string } }[]) => list.slice(0, 3).map(r => dishName(r.dish.id)).join(', ') + (list.length > 3 ? t(` и ещё ${list.length - 3}`, ` და კიდევ ${list.length - 3}`) : '');
     const out = rows.filter(r => r.state === 'out');
     const low = rows.filter(r => r.state === 'low');
+    const untried = rows.filter(r => r.state === 'new');
     const stopped = dishes.filter(d => d.stopped).map(dish => ({ dish }));
-    const risky = (plan?.halls || []).flatMap(h => h.items.filter(i => i.stockNow > 0 && (i.spoilage.level === 'high' || i.spoilage.level === 'stale')).map(i => ({ dish: { id: i.productId || i.key } })));
-    const noCost = now.dishes.filter(d => d.cost === null && d.units > 0).map(d => ({ dish: { id: d.key } }));
+    const risky = (plan?.halls || []).flatMap(h => h.items.filter(i => i.stockNow > 0 && (i.spoilage.level === 'high' || i.spoilage.level === 'stale')).map(i => i.productId || i.key));
+    const riskyDishes = [...new Set(risky)].map(id => ({ dish: { id } }));
+    const doubtful = new Set(dishes.filter(costDoubt).map(d => d.id));
+    const noCost = now.dishes.filter(d => d.units > 0 && (d.cost === null || doubtful.has(d.key))).map(d => ({ dish: { id: d.key } }));
     const list: { id: string; tab: AdminTab; Icon: typeof Ban; title: string; text: string }[] = [];
     if (site.fresh) list.push({ id: 'orders', tab: 'orders', Icon: ShoppingBag, title: t(`${site.fresh} ${plural(site.fresh, 'новый заказ', 'новых заказа', 'новых заказов')} с сайта`, `${site.fresh} ახალი შეკვეთა საიტიდან`), text: t('Нужно подтвердить', 'საჭიროა დადასტურება') });
     if (out.length) list.push({ id: 'out', tab: 'stock', Icon: PackageX, title: t(`Закончилось: ${out.length} ${plural(out.length, 'блюдо', 'блюда', 'блюд')}`, `დამთავრდა: ${out.length} კერძი`), text: names(out) });
     if (low.length) list.push({ id: 'low', tab: 'stock', Icon: TriangleAlert, title: t(`Не хватит на завтра: ${low.length} ${plural(low.length, 'блюдо', 'блюда', 'блюд')}`, `ხვალისთვის არ ეყოფა: ${low.length} კერძი`), text: names(low) });
-    if (risky.length) list.push({ id: 'risk', tab: 'forecast', Icon: TrendingDown, title: t(`Плохо продаётся: ${risky.length} ${plural(risky.length, 'позиция', 'позиции', 'позиций')} на полках`, `ცუდად იყიდება: ${risky.length} პოზიცია თაროზე`), text: names(risky) });
+    if (untried.length) list.push({ id: 'new', tab: 'stock', Icon: Sparkles, title: t(`Новинки, которых ещё нет в залах: ${untried.length}`, `ახალი კერძი, რომელიც ჯერ არ არის დარბაზებში: ${untried.length}`), text: names(untried) });
+    if (riskyDishes.length) list.push({ id: 'risk', tab: 'forecast', Icon: TrendingDown, title: t(`Могут испортиться: ${riskyDishes.length} ${plural(riskyDishes.length, 'блюдо', 'блюда', 'блюд')}`, `შეიძლება გაფუჭდეს: ${riskyDishes.length} კერძი`), text: names(riskyDishes) });
     if (stopped.length) list.push({ id: 'stop', tab: 'dishes', Icon: Ban, title: t(`На СТОП: ${stopped.length}`, `სტოპზე: ${stopped.length}`), text: names(stopped) });
-    if (noCost.length) list.push({ id: 'cost', tab: 'dishes', Icon: CircleDollarSign, title: t(`Без себестоимости: ${noCost.length}`, `თვითღირებულების გარეშე: ${noCost.length}`), text: names(noCost) });
+    if (noCost.length) list.push({ id: 'cost', tab: 'dishes', Icon: CircleDollarSign, title: t(`Проверьте себестоимость: ${noCost.length}`, `შეამოწმეთ თვითღირებულება: ${noCost.length}`), text: t(`Не указана или не меньше цены: ${names(noCost)}`, `არ არის ან ფასზე ნაკლები არაა: ${names(noCost)}`) });
     return list;
-  }, [plan, dishes, points, stocks, need, now, site.fresh, dishName, t]);
+  }, [plan, dishes, points, stocks, need, fresh, now, site.fresh, dishName, t]);
 
   const beforeDays = useMemo(() => {
     if (!before) return null;
@@ -81,7 +86,7 @@ export const OverviewScreen: React.FC = () => {
         <Stat label={t('Списано', 'ჩამოწერილი')} value={<>{num(now.writeOffUnits)} <small>{t('порц.', 'ულ.')}</small></>} delta={<Delta inverse value={before && changePct(now.writeOffUnits, before.writeOffUnits)} />} note={t(`себестоимость ${money(now.writeOffCost, 0)}`, `თვითღირებულება ${money(now.writeOffCost, 0)}`)} onClick={() => setActiveTab('writeoffs')} />
       </div>
 
-      <div className="ad-grid side">
+      <div className="ad-grid side board">
         <Card
           title={single ? t('По часам', 'საათების მიხედვით') : t('По дням', 'დღეების მიხედვით')}
           actions={!single && <Seg label={t('Что показать', 'რა ვაჩვენოთ')} value={measure} onChange={setMeasure} options={[{ id: 'revenue', label: t('Выручка', 'შემოსავალი') }, { id: 'units', label: t('Блюда', 'კერძები') }]} />}
@@ -129,18 +134,17 @@ export const OverviewScreen: React.FC = () => {
             )}
           </Card>
         </div>
-      </div>
-
-      <div className="ad-grid two">
-        <Card title={t('По точкам', 'წერტილების მიხედვით')}>
-          <Bars rows={now.points.map(p => ({ key: p.key, name: hallName(p.key), value: p.revenue, note: t(`${num(p.dishUnits)} блюд`, `${num(p.dishUnits)} კერძი`) }))} format={v => money(v, 0)} />
-          {site.paid > 0 && <p className="ad-muted" style={{ marginTop: 14 }}>{t(`Отдельно оплачены рационы на сайте: ${site.paid} на ${money(site.revenue, 0)}.`, `ცალკე, საიტზე გადახდილი რაციონები: ${site.paid}, ${money(site.revenue, 0)}.`)}</p>}
-        </Card>
-        <Card title={t('Лучше всего продаются', 'ყველაზე გაყიდვადი')} sub={t('Блюда по количеству, без напитков', 'კერძები რაოდენობით, სასმელების გარეშე')} actions={<Btn small onClick={() => setActiveTab('reports')}>{t('Все отчёты', 'ყველა ანგარიში')}</Btn>}>
-          {now.dishUnits === 0 ? <Empty title={t('Блюда не продавались', 'კერძები არ გაყიდულა')} /> : (
-            <Bars rows={now.dishes.filter(d => !d.isDrink && d.units > 0).sort((a, b) => b.units - a.units).slice(0, 7).map(d => ({ key: d.key, name: dishName(d.key, d.name), value: d.units, note: money(d.revenue, 0) }))} format={v => num(v)} />
-          )}
-        </Card>
+        <div className="ad-grid two under">
+          <Card title={t('По точкам', 'წერტილების მიხედვით')}>
+            <Bars rows={now.points.map(p => ({ key: p.key, name: hallName(p.key), value: p.revenue, note: t(`${num(p.dishUnits)} ${plural(p.dishUnits, 'блюдо', 'блюда', 'блюд')}`, `${num(p.dishUnits)} კერძი`) }))} format={v => money(v, 0)} />
+            {site.paid > 0 && <p className="ad-muted" style={{ marginTop: 14 }}>{t(`Отдельно оплачены рационы на сайте: ${site.paid} на ${money(site.revenue, 0)}.`, `ცალკე, საიტზე გადახდილი რაციონები: ${site.paid}, ${money(site.revenue, 0)}.`)}</p>}
+          </Card>
+          <Card title={t('Лучше всего продаются', 'ყველაზე გაყიდვადი')} sub={t('Блюда по количеству, без напитков', 'კერძები რაოდენობით, სასმელების გარეშე')} actions={<Btn small onClick={() => setActiveTab('reports')}>{t('Все отчёты', 'ყველა ანგარიში')}</Btn>}>
+            {now.dishUnits === 0 ? <Empty title={t('Блюда не продавались', 'კერძები არ გაყიდულა')} /> : (
+              <Bars rows={now.dishes.filter(d => !d.isDrink && d.units > 0).sort((a, b) => b.units - a.units).slice(0, 7).map(d => ({ key: d.key, name: dishName(d.key, d.name), value: d.units, note: money(d.revenue, 0) }))} format={v => num(v)} />
+            )}
+          </Card>
+        </div>
       </div>
     </Page>
   );

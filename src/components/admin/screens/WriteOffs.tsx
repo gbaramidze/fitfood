@@ -73,7 +73,7 @@ export const WriteOffsScreen: React.FC = () => {
         </div>
       )}
       <Card flush title={t('Журнал', 'ჟურნალი')}>
-        <Table label={t('Журнал списаний', 'ჩამოწერების ჟურნალი')} cols={cols} rows={rows} rowKey={w => w.id} empty={<Empty title={t('Списаний нет', 'ჩამოწერა არ არის')} text={t('За выбранные даты ничего не списывали.', 'არჩეულ თარიღებში არაფერი ჩამოწერილა.')} />} />
+        <Table cards label={t('Журнал списаний', 'ჩამოწერების ჟურნალი')} cols={cols} rows={rows} rowKey={w => w.id} empty={<Empty title={t('Списаний нет', 'ჩამოწერა არ არის')} text={t('За выбранные даты ничего не списывали.', 'არჩეულ თარიღებში არაფერი ჩამოწერილა.')} />} />
       </Card>
       {adding && <NewWriteOff startHall={hall} onClose={() => setAdding(false)} />}
     </Page>
